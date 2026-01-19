@@ -2180,10 +2180,15 @@ export default function FinancialDashboardTTM() {
 
   return (
     <div style={{
+      width: '100%',
       minHeight: '100vh',
+      minHeight: '100dvh',
+      margin: 0,
+      padding: 0,
       background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%)',
       fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-      color: '#e0e0e0'
+      color: '#e0e0e0',
+      overflowX: 'hidden'
     }}>
       {/* 헤더 */}
       <header style={{
@@ -2210,10 +2215,17 @@ export default function FinancialDashboardTTM() {
       {/* 배너 카드 */}
       <BannerCardsRow />
 
-      <div style={{ display: 'flex', minHeight: 'calc(100vh - 150px)' }}>
+      <div style={{ 
+        display: 'flex', 
+        width: '100%',
+        minHeight: 'calc(100vh - 150px)',
+        minHeight: 'calc(100dvh - 150px)'
+      }}>
         {/* 사이드바 */}
         <aside style={{
           width: '340px',
+          minWidth: '340px',
+          flexShrink: 0,
           padding: '20px',
           borderRight: '1px solid rgba(255,255,255,0.1)',
           background: 'rgba(0,0,0,0.2)',
@@ -2544,7 +2556,13 @@ export default function FinancialDashboardTTM() {
         </aside>
 
         {/* 메인 콘텐츠 */}
-        <main style={{ flex: 1, padding: '20px', overflowY: 'auto' }}>
+        <main style={{ 
+          flex: 1, 
+          minWidth: 0,
+          padding: '20px', 
+          overflowY: 'auto',
+          background: 'transparent'
+        }}>
           {calculatedData.length === 0 ? (
             <div style={{
               height: '100%',
