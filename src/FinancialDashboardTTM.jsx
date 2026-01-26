@@ -1002,7 +1002,8 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
     const divData = dividendData.find(dd => convertPeriod(dd.Period) === period) || {};
     
     const closePrice = d.price || null;
-    const dps = parseValue(divData.DPS);
+    const dpsQuarterly = parseValue(divData.DPS);
+    const dps = dpsQuarterly !== null ? dpsQuarterly * 4 : null;  // 분기 DPS → 연간화
     const rawGovtBondYield = parseValue(divData.GovtBondYield);
     const govtBondYield = rawGovtBondYield !== null 
       ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
@@ -1285,7 +1286,8 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                 {calculatedData.slice(-12).reverse().map((d, idx) => {
                   const divData = dividendData.find(dd => convertPeriod(dd.Period) === d.period) || {};
                   const closePrice = d.price;
-                  const dps = parseValue(divData.DPS);
+                  const dpsQuarterly = parseValue(divData.DPS);
+                  const dps = dpsQuarterly !== null ? dpsQuarterly * 4 : null;  // 분기 DPS → 연간화
                   const rawGovtBondYield = parseValue(divData.GovtBondYield);
                   const govtBondYield = rawGovtBondYield !== null 
                   ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
