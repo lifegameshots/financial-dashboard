@@ -79,6 +79,60 @@ const BANNER_CONTENTS = {
       '주주환원이 지속 가능한가? (배당성향/현금흐름/부채)',
       '금리/할인율 변화에 민감한 업종인가?'
     ]
+  },
+  scenario: {
+    title: '🎯 데이터 기반 사이클 투자 시나리오 프로세스',
+    steps: [
+      {
+        step: 'STEP 01',
+        title: '시그널 포착 및 아이디어 발굴 (Signal Search)',
+        quote: '"투자의 기회는 변화하는 키워드 속에 숨어 있습니다."',
+        task: '시장의 노이즈 속에서 유의미한 투자 시그널을 필터링하고 팩트 체크를 진행합니다.',
+        keywords: [
+          { category: '가격 변동 (Price)', items: ['판가 인상', '단가 인상', '가격 급등', '가격 급락(과매도)', '스프레드 확대'] },
+          { category: '수량/수급 (Volume)', items: ['증설 공시(CAPEX)', '수주 잔고 증가', '쇼티지(공급부족)', '가동률 상승'] },
+          { category: '이벤트 (Event)', items: ['내부자 매수', '최대주주 변경', '흑자 전환', '자사주 매입/소각'] }
+        ]
+      },
+      {
+        step: 'STEP 02',
+        title: '시나리오 모델링 및 목표가 산정 (Valuation Modeling)',
+        quote: '"미래는 확정이 아닌 확률입니다. 3가지 시나리오로 미래를 그립니다."',
+        task: '기업이 처한 상황을 Bull(최상) / Base(기본) / Bear(최악)로 나누어 1년 뒤 예상 주가(Target Price)를 산정합니다.',
+        scenarios: [
+          { icon: '🔴', name: 'Bull (최상)', desc: 'P(가격)와 Q(수량)가 모두 상승, 멀티플 확장.' },
+          { icon: '🟡', name: 'Base (기본)', desc: '현재 컨센서스 유지 또는 완만한 성장.' },
+          { icon: '🔵', name: 'Bear (최악)', desc: '경기 침체로 인한 수요 둔화, 멀티플 축소.' }
+        ]
+      },
+      {
+        step: 'STEP 03',
+        title: '기대수익률 계산 및 의사결정 (Expected Return)',
+        quote: '"확률 가중 평균을 통해 \'이길 확률\'이 높은 게임에만 참여합니다."',
+        task: '각 시나리오의 확률과 예상 수익률을 조합하여 최종 기대수익률을 도출합니다.',
+        example: {
+          basePrice: '10,000원',
+          table: [
+            { scenario: 'Bull', weight: '30%', target: '20,000원', return: '+100%', contribution: '+30%' },
+            { scenario: 'Base', weight: '50%', target: '12,000원', return: '+20%', contribution: '+10%' },
+            { scenario: 'Bear', weight: '20%', target: '7,000원', return: '-30%', contribution: '-6%' }
+          ],
+          result: { totalWeight: '∑ 100%', expectedReturn: '34%', decision: '매수 적합' },
+          note: '※ 기대수익률 > 목표 요구 수익률(예: 15%) 일 때만 전략 수립'
+        }
+      },
+      {
+        step: 'STEP 04',
+        title: '전략 수립 및 추적 (Action & Monitoring)',
+        quote: '"예측보다는 대응입니다. 가설의 유효성을 끝까지 추적합니다."',
+        task: '안전마진이 확보된 가격대에서 진입하고, 최초 수립한 가설을 지속적으로 검증합니다.',
+        actions: [
+          { label: '매수/매도', desc: '산출된 기대수익률에 따라 비중 결정 및 분할 매수.' },
+          { label: '추적 (Tracking)', desc: '분기 실적 및 뉴스를 통해 Bull/Bear 시나리오 중 어디로 흐르는지 모니터링.' },
+          { label: '대응', desc: '가설 훼손(Bear 시나리오 확정) 시 즉시 매도, 목표가(Bull) 도달 시 이익 실현.' }
+        ]
+      }
+    ]
   }
 };
 
@@ -182,171 +236,170 @@ const METRIC_INFO = {
   },
   interestCoverage: {
     name: '이자보상배율',
-    definition: '이자보상배율 = EBIT (TTM) / Net Interest Expenses (TTM)',
-    interpretation: '1 미만이면 이자 상환 부담이 큼. 3~5 이상이면 상대적으로 안정적.',
+    definition: '이자보상배율 = EBIT (TTM) / Interest Expense (TTM)',
+    interpretation: '높을수록 이자 지급 능력 양호. 1 미만이면 이자도 못 갚는 위험 구간.',
     format: 'times'
   },
   leverageRatio: {
-    name: '레버리지 비율',
-    definition: '레버리지 비율 = Total Debt / Total Assets',
-    interpretation: '높을수록 부채 의존도가 높음. 금리 상승기에 취약할 수 있음.',
+    name: '차입금비율',
+    definition: '차입금비율 = Total Debt / Total Assets',
+    interpretation: '자산 대비 부채 의존도. 급격한 상승은 재무 안정성 악화 신호.',
     format: 'percent'
   },
   // 현금흐름
   operatingCashFlow: {
-    name: '영업현금흐름(CFO TTM)',
-    definition: '영업현금흐름 - 최근 4분기 합산',
-    interpretation: '플러스이며 증가하면 현금창출력이 안정적. 순이익과 괴리 크면 이익 질 점검.',
+    name: '영업현금흐름(CFO)',
+    definition: 'Cash from Operations (TTM)',
+    interpretation: '플러스가 지속되면 본업 현금창출력 양호. 마이너스 지속 시 현금 소진 위험.',
     format: 'number'
   },
   freeCashFlow: {
-    name: '잉여현금흐름(FCF TTM)',
-    definition: 'FCF = CFO - Capex (최근 4분기 합산)',
-    interpretation: '장기적으로 플러스면 배당/자사주/부채상환 여력. 마이너스 반복이면 성장투자/현금 압박 확인.',
+    name: '잉여현금흐름(FCF)',
+    definition: 'FCF = CFO - Capex (TTM)',
+    interpretation: '배당/자사주매입/부채상환 재원. 꾸준히 플러스면 주주환원 여력 양호.',
     format: 'number'
   },
   fcfMargin: {
     name: 'FCF 마진',
-    definition: 'FCF 마진 = FCF (TTM) / Revenue (TTM)',
-    interpretation: '높고 안정적이면 강한 현금창출 구조. 마진 하락 시 Capex 증가/운전자본 악화 가능.',
+    definition: 'FCF / Revenue (TTM)',
+    interpretation: '매출 대비 잉여현금 창출 비율. 높을수록 현금 전환력 우수.',
     format: 'percent'
   },
   // 밸류에이션
-  eps: {
-    name: '주당순이익(EPS TTM)',
-    definition: 'EPS = Net Income (TTM) / Shares',
-    interpretation: '장기 성장 여부가 중요. 일회성 이익/손실 발생 시 보정 필요.',
-    format: 'currency'
-  },
-  bps: {
-    name: '주당순자산(BPS)',
-    definition: 'BPS = Common Equity / Shares',
-    interpretation: '장부가치 기준의 기업 자본 규모. 자산주/금융업 비교에 유용.',
-    format: 'currency'
-  },
   per: {
-    name: '주가수익비율(PER)',
+    name: 'PER (주가수익비율)',
     definition: 'PER = Price / EPS (TTM)',
-    interpretation: '⚠️ 금리 상승 구간에서는 낮은 PER도 비쌀 수 있음. 적자/이익 급감 시 왜곡(NM/음수) 가능.',
+    interpretation: '낮을수록 저평가 가능성. 단, 일시적 이익 급변/사이클에 주의.',
     format: 'times'
   },
   pbr: {
-    name: '주가순자산비율(PBR)',
-    definition: 'PBR = Price / BPS',
-    interpretation: '1 미만이면 저평가 가능성 있으나, 자산의 질/수익성(ROE) 확인 필수.',
+    name: 'PBR (주가순자산비율)',
+    definition: 'PBR = Price / BPS (TTM)',
+    interpretation: '1 미만이면 자산 대비 저평가 가능성. 단, 자산 질/수익성도 함께 확인.',
     format: 'times'
   },
   earningsYield: {
-    name: '이익수익률(E/P)',
-    definition: 'E/P = EPS (TTM) / Price = 1 / PER',
-    interpretation: '💡 Buffett "Equity Bond" 관점: E/P가 국채수익률보다 충분히 높으면 상대적으로 매력적.',
+    name: '이익수익률(Earnings Yield)',
+    definition: 'Earnings Yield = EPS / Price',
+    interpretation: 'PER의 역수. 채권 수익률과 비교 시 주식 매력도 판단에 활용.',
     format: 'percent'
   },
   dividendYield: {
-    name: '배당수익률',
-    definition: '배당수익률 = Annual DPS / Price',
-    interpretation: '💡 현금으로 회수하는 수익률이며 금리와 비교가 직관적.',
+    name: '시가배당률(Dividend Yield)',
+    definition: 'Dividend Yield = DPS / Price',
+    interpretation: '배당 투자자에게 중요. 단, 배당 지속가능성(FCF/Payout) 함께 확인.',
     format: 'percent'
   },
   fcfYield: {
-    name: 'FCF 수익률',
-    definition: 'FCF Yield = FCF (TTM) / Market Cap',
-    interpretation: '💡 회계이익 대신 "현금"으로 회사가 싼지/비싼지 판단.',
+    name: 'FCF 수익률(FCF Yield)',
+    definition: 'FCF Yield = FCF / Market Cap',
+    interpretation: '시가총액 대비 잉여현금흐름. 높을수록 현금 기준 저평가 가능성.',
     format: 'percent'
   },
   evEbitda: {
     name: 'EV/EBITDA',
-    definition: '기업가치 대비 EBITDA 배수 (TTM)',
-    interpretation: '업종 비교에 유용. 낮으면 저평가 가능성, 높으면 성장 기대 반영 가능.',
+    definition: 'EV / EBITDA (TTM)',
+    interpretation: '낮을수록 저평가 가능성. 자본구조/감가상각 차이 업종 비교에 유용.',
     format: 'times'
   },
-  // 듀퐁
+  eps: {
+    name: 'EPS (주당순이익)',
+    definition: 'EPS = Net Income (TTM) / Shares Outstanding',
+    interpretation: '주당 순이익. 꾸준히 증가하면 주주가치 성장 신호.',
+    format: 'currency'
+  },
+  bps: {
+    name: 'BPS (주당순자산)',
+    definition: 'BPS = Common Equity / Shares Outstanding',
+    interpretation: '주당 순자산 가치. 장기적으로 성장하면 자본 축적 양호.',
+    format: 'currency'
+  },
+  // 듀폰 분석
   profitMarginDupont: {
-    name: '순이익률-듀퐁',
-    definition: '순이익률 = Net Income / Revenue (TTM)',
-    interpretation: 'ROE 분해 요소: 마진이 개선되면 수익성 기여도 상승.',
+    name: '순이익률 (DuPont)',
+    definition: 'Net Income / Revenue (TTM)',
+    interpretation: 'ROE 분해 시 수익성 기여도. 마진 개선이 ROE 상승에 기여하는지 확인.',
     format: 'percent'
   },
   assetTurnoverDupont: {
-    name: '자산회전율-듀퐁',
-    definition: '자산회전율 = Revenue (TTM) / Total Assets',
-    interpretation: 'ROE 분해 요소: 회전율 개선은 자산 효율 기여도 상승.',
+    name: '자산회전율 (DuPont)',
+    definition: 'Revenue / Total Assets (TTM)',
+    interpretation: 'ROE 분해 시 효율성 기여도. 자산 효율 개선이 ROE에 기여하는지 확인.',
     format: 'times'
   },
   equityMultiplier: {
-    name: '레버리지-듀퐁',
-    definition: '레버리지 = Total Assets / Common Equity',
-    interpretation: 'ROE 분해 요소: 레버리지 증가는 위험과 함께 ROE 상승 가능.',
+    name: '재무레버리지 (DuPont)',
+    definition: 'Total Assets / Common Equity',
+    interpretation: 'ROE 분해 시 레버리지 기여도. 부채 증가로 ROE가 높아졌다면 리스크 점검.',
     format: 'times'
   },
   taxBurden: {
-    name: '세금부담',
-    definition: '세금 부담 비율 = Net Income / EBT (TTM)',
-    interpretation: '하락하면 세금 비용/과세 환경 변화 영향 가능.',
+    name: '세금부담률',
+    definition: 'Net Income / EBT',
+    interpretation: '세전이익 대비 순이익 비율. 세금 혜택/부담 변화 체크.',
     format: 'percent'
   },
   interestBurden: {
-    name: '이자부담',
-    definition: '이자 부담 비율 = EBT / EBIT (TTM)',
-    interpretation: '하락하면 금융비용 부담 증가. 부채/금리 상승 영향 가능.',
+    name: '이자부담률',
+    definition: 'EBT / EBIT',
+    interpretation: '영업이익 대비 세전이익 비율. 이자비용 부담 정도 확인.',
     format: 'percent'
   },
   // 고급 지표
   croic: {
-    name: '현금흐름 ROIC(CROIC)',
-    definition: 'CROIC = FCF (TTM) / Invested Capital',
-    interpretation: '회계이익보다 "진짜 현금창출" 관점. 높고 안정적이면 매우 우수.',
+    name: 'CROIC (현금ROIC)',
+    definition: 'FCF / Invested Capital',
+    interpretation: '투하자본 대비 잉여현금흐름. ROIC보다 현금 기준 효율성 파악에 유용.',
     format: 'percent'
   },
   capexRatio: {
-    name: '매출대비 설비투자',
-    definition: 'Capex Ratio = Capex (TTM) / Revenue (TTM)',
-    interpretation: '높으면 자본집약적 구조 가능. 유지보수/성장투자 구분이 중요.',
+    name: 'Capex 비율',
+    definition: 'Capex / Revenue (TTM)',
+    interpretation: '매출 대비 설비투자 비율. 높으면 성장투자 중, 낮으면 현금 보존.',
     format: 'percent'
   },
   qualityOfEarnings: {
     name: '이익의 질',
-    definition: '이익의 질 = CFO (TTM) / Net Income (TTM)',
-    interpretation: '1 이상이면 현금흐름이 이익을 잘 지지. 1 미만이면 매출채권/재고/회계 추정치 점검 필요.',
+    definition: 'CFO / Net Income (TTM)',
+    interpretation: '1 이상이면 이익이 현금으로 뒷받침됨. 1 미만이면 회계이익 vs 현금 괴리.',
     format: 'times'
   },
   debtToEbitda: {
-    name: '부채/EBITDA',
-    definition: '부채 상환 부담 지표 = Total Debt / EBITDA (TTM)',
-    interpretation: '3 이상이면 부담이 커질 수 있음(업종별 상이). 상승 추세면 위험 증가.',
+    name: 'Debt/EBITDA',
+    definition: 'Total Debt / EBITDA (TTM)',
+    interpretation: '부채 상환 능력. 3배 이하면 양호, 5배 이상이면 부담 증가.',
     format: 'times'
   },
   intangiblesRatio: {
-    name: '무형자산비중',
-    definition: '무형자산 비중 = (Goodwill + Other Intangibles) / Total Assets',
-    interpretation: '지나치게 높으면 자산의 질/손상차손 리스크 증가. M&A 잦은 기업에서 주의.',
+    name: '무형자산 비율',
+    definition: '(Goodwill + Intangibles) / Total Assets',
+    interpretation: '높으면 무형자산 의존도 큼. 손상차손 리스크 점검.',
     format: 'percent'
   },
   cashRatio: {
-    name: '현금비중',
-    definition: '현금 비중 = Cash / Total Assets',
-    interpretation: '높으면 방어력/유연성. 너무 높으면 성장투자 기회 부족/자본 비효율 가능.',
+    name: '현금비율',
+    definition: 'Cash / Total Assets',
+    interpretation: '자산 대비 현금 보유 비율. 너무 낮으면 유동성 위험, 너무 높으면 비효율.',
     format: 'percent'
   },
   roicWaccSpread: {
     name: 'ROIC-WACC 스프레드',
-    definition: '자본비용 대비 초과수익 = ROIC - WACC',
-    interpretation: '양수+확대=가치창출. 음수=가치파괴 가능. 장기 경쟁력 판단의 핵심.',
+    definition: 'ROIC - WACC (추정)',
+    interpretation: '플러스면 가치 창출, 마이너스면 가치 파괴. 지속적 플러스가 핵심.',
     format: 'percent'
   }
 };
 
 // ============================================
-// Google Sheets 데이터 변환
+// CSV 데이터 → 시트 형식 변환
 // ============================================
-const transformToSheetFormat = (companyData) => {
-  const sortedData = [...companyData].sort((a, b) => {
-    const [yearA, qA] = a.Period.split('-');
-    const [yearB, qB] = b.Period.split('-');
-    if (yearA !== yearB) return parseInt(yearA) - parseInt(yearB);
-    return parseInt(qA) - parseInt(qB);
+const transformToSheetFormat = (data) => {
+  const sortedData = [...data].sort((a, b) => {
+    const periodA = a.Period || '';
+    const periodB = b.Period || '';
+    return periodA.localeCompare(periodB);
   });
-
+  
   const quarters = sortedData.map(row => convertPeriod(row.Period));
   
   const incomeStmtFields = {
@@ -449,7 +502,172 @@ const Modal = ({ isOpen, onClose, title, children, width = '600px' }) => {
 };
 
 // ============================================
-// 배너 카드 컴포넌트 (복구)
+// 시나리오 프로세스 모달 콘텐츠
+// ============================================
+const ScenarioProcessContent = () => {
+  const { steps } = BANNER_CONTENTS.scenario;
+  
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {steps.map((step, idx) => (
+        <div key={idx} style={{
+          background: 'rgba(0,0,0,0.2)',
+          borderRadius: '12px',
+          padding: '20px',
+          border: '1px solid rgba(139,92,246,0.2)'
+        }}>
+          {/* Step Header */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+            <span style={{
+              padding: '6px 12px',
+              background: 'linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%)',
+              borderRadius: '20px',
+              color: '#fff',
+              fontSize: '12px',
+              fontWeight: '700'
+            }}>{step.step}</span>
+            <h4 style={{ color: '#e0e0e0', margin: 0, fontSize: '15px', fontWeight: '600' }}>{step.title}</h4>
+          </div>
+          
+          {/* Quote */}
+          <div style={{
+            padding: '12px 16px',
+            background: 'rgba(139,92,246,0.1)',
+            borderLeft: '3px solid #8B5CF6',
+            borderRadius: '0 8px 8px 0',
+            marginBottom: '16px'
+          }}>
+            <p style={{ color: '#a78bfa', fontSize: '14px', fontStyle: 'italic', margin: 0 }}>{step.quote}</p>
+          </div>
+          
+          {/* Task */}
+          <div style={{ marginBottom: '16px' }}>
+            <div style={{ color: '#888', fontSize: '11px', marginBottom: '4px' }}>📋 핵심 과제</div>
+            <p style={{ color: '#a0aec0', fontSize: '13px', margin: 0, lineHeight: '1.6' }}>{step.task}</p>
+          </div>
+          
+          {/* Step-specific content */}
+          {step.keywords && (
+            <div>
+              <div style={{ color: '#888', fontSize: '11px', marginBottom: '8px' }}>🔍 추천 검색 키워드 (Trigger Keywords)</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {step.keywords.map((cat, catIdx) => (
+                  <div key={catIdx} style={{
+                    padding: '10px 14px',
+                    background: 'rgba(255,255,255,0.03)',
+                    borderRadius: '8px'
+                  }}>
+                    <div style={{ color: '#60a5fa', fontSize: '12px', fontWeight: '600', marginBottom: '6px' }}>{cat.category}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {cat.items.map((item, itemIdx) => (
+                        <span key={itemIdx} style={{
+                          padding: '4px 10px',
+                          background: 'rgba(59,130,246,0.15)',
+                          borderRadius: '4px',
+                          color: '#93c5fd',
+                          fontSize: '11px'
+                        }}>{item}</span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {step.scenarios && (
+            <div>
+              <div style={{ color: '#888', fontSize: '11px', marginBottom: '8px' }}>📊 시나리오 설정 예시</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {step.scenarios.map((sc, scIdx) => (
+                  <div key={scIdx} style={{
+                    display: 'flex', alignItems: 'center', gap: '10px',
+                    padding: '10px 14px',
+                    background: 'rgba(255,255,255,0.03)',
+                    borderRadius: '8px'
+                  }}>
+                    <span style={{ fontSize: '18px' }}>{sc.icon}</span>
+                    <div>
+                      <div style={{ color: '#e0e0e0', fontSize: '13px', fontWeight: '600' }}>{sc.name}</div>
+                      <div style={{ color: '#888', fontSize: '12px' }}>{sc.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {step.example && (
+            <div>
+              <div style={{ color: '#888', fontSize: '11px', marginBottom: '8px' }}>📈 산출 로직 예시 (현재 주가 {step.example.basePrice} 기준)</div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                      <th style={{ padding: '8px', textAlign: 'left', color: '#888' }}>시나리오</th>
+                      <th style={{ padding: '8px', textAlign: 'center', color: '#888' }}>확률</th>
+                      <th style={{ padding: '8px', textAlign: 'center', color: '#888' }}>1년 뒤 예상 주가</th>
+                      <th style={{ padding: '8px', textAlign: 'center', color: '#888' }}>예상 수익률</th>
+                      <th style={{ padding: '8px', textAlign: 'center', color: '#888' }}>기여도</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {step.example.table.map((row, rowIdx) => (
+                      <tr key={rowIdx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                        <td style={{ padding: '8px', color: '#e0e0e0' }}>{row.scenario}</td>
+                        <td style={{ padding: '8px', textAlign: 'center', color: '#60a5fa' }}>{row.weight}</td>
+                        <td style={{ padding: '8px', textAlign: 'center', color: '#a0aec0' }}>{row.target}</td>
+                        <td style={{ padding: '8px', textAlign: 'center', color: row.return.startsWith('+') ? '#22C55E' : '#EF4444' }}>{row.return}</td>
+                        <td style={{ padding: '8px', textAlign: 'center', color: row.contribution.startsWith('+') ? '#22C55E' : '#EF4444' }}>{row.contribution}</td>
+                      </tr>
+                    ))}
+                    <tr style={{ background: 'rgba(139,92,246,0.1)' }}>
+                      <td style={{ padding: '8px', color: '#a78bfa', fontWeight: '600' }}>결과</td>
+                      <td style={{ padding: '8px', textAlign: 'center', color: '#a78bfa' }}>{step.example.result.totalWeight}</td>
+                      <td style={{ padding: '8px', textAlign: 'center', color: '#a78bfa', fontWeight: '600' }} colSpan={2}>최종 기대수익률</td>
+                      <td style={{ padding: '8px', textAlign: 'center', color: '#22C55E', fontWeight: '700' }}>{step.example.result.expectedReturn}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p style={{ color: '#888', fontSize: '11px', marginTop: '8px', fontStyle: 'italic' }}>{step.example.note}</p>
+            </div>
+          )}
+          
+          {step.actions && (
+            <div>
+              <div style={{ color: '#888', fontSize: '11px', marginBottom: '8px' }}>🎯 Action Plan</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {step.actions.map((action, actIdx) => (
+                  <div key={actIdx} style={{
+                    display: 'flex', alignItems: 'flex-start', gap: '10px',
+                    padding: '10px 14px',
+                    background: 'rgba(255,255,255,0.03)',
+                    borderRadius: '8px'
+                  }}>
+                    <span style={{
+                      padding: '3px 8px',
+                      background: 'rgba(34,197,94,0.2)',
+                      borderRadius: '4px',
+                      color: '#22C55E',
+                      fontSize: '11px',
+                      fontWeight: '600',
+                      whiteSpace: 'nowrap'
+                    }}>{action.label}</span>
+                    <span style={{ color: '#a0aec0', fontSize: '12px', lineHeight: '1.5' }}>{action.desc}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ============================================
+// 배너 카드 컴포넌트 (4개로 확장)
 // ============================================
 const BannerCardsRow = () => {
   const [openModal, setOpenModal] = useState(null);
@@ -457,7 +675,8 @@ const BannerCardsRow = () => {
   const cards = [
     { id: 'cycle', color: '#10b981', icon: '🔄' },
     { id: 'discount', color: '#3b82f6', icon: '📉' },
-    { id: 'evidence', color: '#f59e0b', icon: '🔍' }
+    { id: 'evidence', color: '#f59e0b', icon: '🔍' },
+    { id: 'scenario', color: '#8b5cf6', icon: '🎯' }
   ];
 
   return (
@@ -468,13 +687,13 @@ const BannerCardsRow = () => {
       }}>
         {cards.map(card => (
           <button key={card.id} onClick={() => setOpenModal(card.id)} style={{
-            flex: '1 1 200px', padding: '12px 16px',
-            background: `rgba(${card.color === '#10b981' ? '16,185,129' : card.color === '#3b82f6' ? '59,130,246' : '245,158,11'}, 0.1)`,
+            flex: '1 1 180px', padding: '12px 16px',
+            background: `rgba(${card.color === '#10b981' ? '16,185,129' : card.color === '#3b82f6' ? '59,130,246' : card.color === '#f59e0b' ? '245,158,11' : '139,92,246'}, 0.1)`,
             border: `1px solid ${card.color}40`, borderRadius: '10px', cursor: 'pointer',
             display: 'flex', alignItems: 'center', gap: '10px', transition: 'all 0.2s ease'
           }}>
             <span style={{ fontSize: '20px' }}>{card.icon}</span>
-            <span style={{ color: card.color, fontSize: '13px', fontWeight: '600' }}>
+            <span style={{ color: card.color, fontSize: '12px', fontWeight: '600', textAlign: 'left' }}>
               {BANNER_CONTENTS[card.id].title}
             </span>
           </button>
@@ -533,6 +752,11 @@ const BannerCardsRow = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Scenario Process Modal */}
+      <Modal isOpen={openModal === 'scenario'} onClose={() => setOpenModal(null)} title={BANNER_CONTENTS.scenario.title} width="800px">
+        <ScenarioProcessContent />
+      </Modal>
     </>
   );
 };
@@ -554,99 +778,85 @@ const SignalCard = ({ title, value, format, thresholds, reverse, tooltip, specia
       signal = { color: '#EAB308', label: '주의', bg: 'rgba(234,179,8,0.2)' };
     }
   } else {
-    signal = getSignalColor(value, thresholds, reverse);
+    signal = getSignalColor(value, thresholds || { green: 0, yellow: 0 }, reverse);
   }
 
   return (
     <div style={{
       background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)',
-      borderRadius: '12px', padding: '16px', border: `2px solid ${signal.color}40`,
+      borderRadius: '12px', padding: '16px', border: `1px solid ${signal.color}30`,
       position: 'relative'
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+    }} title={tooltip}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
         <span style={{ color: '#888', fontSize: '12px' }}>{title}</span>
         <span style={{
-          padding: '3px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: '600',
+          padding: '3px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: '600',
           background: signal.bg, color: signal.color
         }}>{signal.label}</span>
       </div>
       <div style={{ color: signal.color, fontSize: '24px', fontWeight: '700', fontFamily: 'monospace' }}>
         {formatValue(value, format)}
       </div>
-      {tooltip && <div style={{ color: '#666', fontSize: '10px', marginTop: '6px' }}>{tooltip}</div>}
     </div>
   );
 };
 
 // ============================================
-// 메트릭 카드 컴포넌트 (차트 + 해석 가이드)
+// 메트릭 카드 (차트 포함)
 // ============================================
 const MetricCard = ({ metricKey, data }) => {
   const info = METRIC_INFO[metricKey];
   if (!info) return null;
 
-  const validData = data.filter(d => d[metricKey] !== null && d[metricKey] !== undefined && !isNaN(d[metricKey]) && isFinite(d[metricKey]));
-  const latestValue = validData.length > 0 ? validData[validData.length - 1][metricKey] : null;
-  const values = validData.map(d => d[metricKey]);
+  const chartData = data.map(d => ({
+    period: d.period,
+    value: d[metricKey]
+  })).filter(d => d.value !== null && d.value !== undefined && !isNaN(d.value));
+
+  const latestValue = chartData.length > 0 ? chartData[chartData.length - 1].value : null;
+  const values = chartData.map(d => d.value);
   const avg = values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null;
   const min = values.length > 0 ? Math.min(...values) : null;
   const max = values.length > 0 ? Math.max(...values) : null;
 
-  const chartColor = latestValue !== null && latestValue >= 0 ? '#10b981' : '#ef4444';
-
   return (
     <div style={{
       background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)',
-      borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.1)'
+      borderRadius: '16px', padding: '16px', border: '1px solid rgba(255,255,255,0.1)'
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
         <div>
-          <h3 style={{ color: '#e0e0e0', fontSize: '14px', fontWeight: '600', margin: 0 }}>{info.name}</h3>
-          <p style={{ color: '#666', fontSize: '11px', margin: '4px 0 0 0' }}>{info.definition}</p>
+          <h4 style={{ color: '#e0e0e0', fontSize: '14px', margin: 0, fontWeight: '600' }}>{info.name}</h4>
+          <p style={{ color: '#666', fontSize: '10px', margin: '4px 0 0 0' }}>{info.definition}</p>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ 
-            fontSize: '20px', fontWeight: '700', 
-            color: latestValue !== null && latestValue >= 0 ? '#10b981' : '#ef4444',
-            fontFamily: 'monospace'
-          }}>
+          <div style={{ color: '#22C55E', fontSize: '20px', fontWeight: '700', fontFamily: 'monospace' }}>
             {formatValue(latestValue, info.format)}
           </div>
-          <div style={{ color: '#666', fontSize: '10px' }}>Latest TTM</div>
+          <div style={{ color: '#666', fontSize: '10px' }}>Latest</div>
         </div>
       </div>
 
       <div style={{ height: '120px', marginBottom: '12px' }}>
-        {validData.length > 0 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
-              <defs>
-                <linearGradient id={`gradient-${metricKey}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={chartColor} stopOpacity={0.3}/>
-                  <stop offset="100%" stopColor={chartColor} stopOpacity={0}/>
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-              <XAxis dataKey="period" stroke="#666" tick={{ fill: '#888', fontSize: 8 }} angle={-45} textAnchor="end" height={40} />
-              <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 9 }} tickFormatter={(v) => formatChartLabel(v, info.format)} width={50} />
-              <Tooltip 
-                contentStyle={{ background: 'rgba(26,26,46,0.95)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#e0e0e0' }}
-                formatter={(value) => [formatValue(value, info.format), info.name]}
-              />
-              <Area type="monotone" dataKey={metricKey} fill={`url(#gradient-${metricKey})`} stroke="none" />
-              <Line type="monotone" dataKey={metricKey} stroke={chartColor} strokeWidth={2} dot={{ fill: chartColor, strokeWidth: 0, r: 2 }} connectNulls={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
-        ) : (
-          <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#666', fontSize: '12px' }}>데이터 없음</div>
-        )}
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+            <XAxis dataKey="period" tick={{ fill: '#666', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: '#666', fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => formatChartLabel(v, info.format)} width={50} />
+            <Tooltip
+              contentStyle={{ background: 'rgba(26,26,46,0.95)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#e0e0e0', fontSize: '11px' }}
+              formatter={(v) => [formatValue(v, info.format), info.name]}
+            />
+            <Line type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={2} dot={{ r: 2, fill: '#3b82f6' }} activeDot={{ r: 4 }} />
+          </LineChart>
+        </ResponsiveContainer>
       </div>
 
-      {validData.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '12px', padding: '10px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
+      {avg !== null && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
           <div style={{ textAlign: 'center' }}>
             <div style={{ color: '#888', fontSize: '10px', marginBottom: '2px' }}>Avg</div>
-            <div style={{ color: '#e0e0e0', fontSize: '12px', fontWeight: '600', fontFamily: 'monospace' }}>{formatValue(avg, info.format)}</div>
+            <div style={{ color: '#60a5fa', fontSize: '12px', fontWeight: '600', fontFamily: 'monospace' }}>{formatValue(avg, info.format)}</div>
           </div>
           <div style={{ textAlign: 'center' }}>
             <div style={{ color: '#888', fontSize: '10px', marginBottom: '2px' }}>Min</div>
@@ -668,7 +878,7 @@ const MetricCard = ({ metricKey, data }) => {
 };
 
 // ============================================
-// 듀퐁 차트 컴포넌트
+// 듀폰 차트 컴포넌트
 // ============================================
 const DuPontChart = ({ data }) => {
   return (
@@ -698,7 +908,7 @@ const DuPontChart = ({ data }) => {
         </ResponsiveContainer>
       </div>
       <div style={{ padding: '12px 16px', background: 'rgba(139, 92, 246, 0.1)', borderLeft: '3px solid #8b5cf6', borderRadius: '0 8px 8px 0', marginTop: '16px' }}>
-        <div style={{ color: '#a78bfa', fontSize: '11px', fontWeight: '600', marginBottom: '4px' }}>🔍 듀퐁 분석 해석</div>
+        <div style={{ color: '#a78bfa', fontSize: '11px', fontWeight: '600', marginBottom: '4px' }}>🔍 듀폰 분석 해석</div>
         <div style={{ color: '#a0aec0', fontSize: '12px', lineHeight: '1.5' }}>
           ROE가 변동한 원인을 파악합니다. 마진 개선, 자산 효율 증가, 또는 레버리지 상승 중 어떤 요인이 주된 영향인지 분석하여 지속가능성을 판단합니다.
         </div>
@@ -720,7 +930,7 @@ const FinancialMetricsContent = ({ calculatedData }) => {
     { id: 'stability', name: '🛡️ 안정성', icon: '🛡️' },
     { id: 'cashflow', name: '💵 현금흐름', icon: '💵' },
     { id: 'valuation', name: '📊 밸류에이션', icon: '📊' },
-    { id: 'dupont', name: '🔍 듀퐁분석', icon: '🔍' },
+    { id: 'dupont', name: '🔍 듀폰분석', icon: '🔍' },
     { id: 'advanced', name: '🎯 고급지표', icon: '🎯' }
   ];
 
@@ -757,7 +967,7 @@ const FinancialMetricsContent = ({ calculatedData }) => {
         ))}
       </div>
 
-      {/* 듀퐁 분석 차트 (듀퐁 탭일 때만) */}
+      {/* 듀폰 분석 차트 (듀폰 탭일 때만) */}
       {activeFinTab === 'dupont' && <DuPontChart data={calculatedData} />}
 
       {/* 메트릭 카드 그리드 */}
@@ -771,20 +981,20 @@ const FinancialMetricsContent = ({ calculatedData }) => {
 };
 
 // ============================================
-// 배당 투자 지표 탭
+// 배당 투자 지표 탭 (수정: Google Sheets에서 자동 로드)
 // ============================================
-const DividendContent = ({ calculatedData, dividendInputs, setDividendInputs, quarters }) => {
+const DividendContent = ({ calculatedData, dividendData, quarters }) => {
   const [activeSection, setActiveSection] = useState('summary');
   
-  // 배당 데이터 계산
-  const dividendData = calculatedData.map((d, idx) => {
+  // 배당 데이터 계산 (dividendData에서 DPS 가져오기)
+  const dividendDataMerged = calculatedData.map((d, idx) => {
     const period = d.period;
-    const input = dividendInputs[period] || {};
+    const divData = dividendData.find(dd => convertPeriod(dd.Period) === period) || {};
     
-    const closePrice = d.price || parseFloat(input.closePrice) || null;
-    const dps = parseFloat(input.dps) || null;
-    const govtBondYield = parseFloat(input.govtBondYield) || 0.045;
-    const sharesOutstanding = d.shares || parseFloat(input.sharesOutstanding) || null;
+    const closePrice = d.price || null;
+    const dps = parseFloat(divData.DPS) || null;
+    const govtBondYield = parseFloat(divData.GovtBondYield) || 0.045;
+    const sharesOutstanding = d.shares || null;
     
     const eps = d.eps;
     const netIncome = d.netIncomeTTM || (eps && sharesOutstanding ? eps * sharesOutstanding : null);
@@ -805,8 +1015,8 @@ const DividendContent = ({ calculatedData, dividendInputs, setDividendInputs, qu
     };
   });
 
-  const dividendDataWithGrowth = dividendData.map((d, idx) => {
-    const prevData = idx > 0 ? dividendData[idx - 1] : null;
+  const dividendDataWithGrowth = dividendDataMerged.map((d, idx) => {
+    const prevData = idx > 0 ? dividendDataMerged[idx - 1] : null;
     const dpsGrowthRate = prevData && prevData.dps && prevData.dps > 0 && d.dps !== null ? (d.dps - prevData.dps) / prevData.dps : null;
     const epsGrowthRate = prevData && prevData.eps && Math.abs(prevData.eps) > 0 && d.eps !== null ? (d.eps - prevData.eps) / Math.abs(prevData.eps) : null;
     const bpsGrowthRate = prevData && prevData.bps && prevData.bps > 0 && d.bps !== null ? (d.bps - prevData.bps) / prevData.bps : null;
@@ -827,16 +1037,12 @@ const DividendContent = ({ calculatedData, dividendInputs, setDividendInputs, qu
   const dividendStreak = calculateDividendStreak();
   const latestData = dividendDataWithGrowth.length > 0 ? dividendDataWithGrowth[dividendDataWithGrowth.length - 1] : null;
 
-  const handleInputChange = (period, field, value) => {
-    setDividendInputs(prev => ({ ...prev, [period]: { ...prev[period], [field]: value } }));
-  };
-
   const sections = [
     { id: 'summary', name: '📊 요약', icon: '📊' },
     { id: 'tier1', name: '🥇 핵심지표', icon: '🥇' },
     { id: 'tier2', name: '🥈 중요지표', icon: '🥈' },
     { id: 'tier3', name: '🥉 참고지표', icon: '🥉' },
-    { id: 'input', name: '⚙️ 데이터입력', icon: '⚙️' }
+    { id: 'data', name: '📋 데이터현황', icon: '📋' }
   ];
 
   return (
@@ -1036,14 +1242,17 @@ const DividendContent = ({ calculatedData, dividendInputs, setDividendInputs, qu
         </div>
       )}
 
-      {/* 데이터 입력 */}
-      {activeSection === 'input' && (
+      {/* 데이터 현황 (읽기 전용) */}
+      {activeSection === 'data' && (
         <div style={{ background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <h4 style={{ color: '#e0e0e0', fontSize: '16px', marginBottom: '20px' }}>⚙️ 배당 데이터 입력</h4>
+          <h4 style={{ color: '#e0e0e0', fontSize: '16px', marginBottom: '20px' }}>📋 배당 데이터 현황</h4>
           
           <div style={{ marginBottom: '20px', padding: '14px', background: 'rgba(34,197,94,0.1)', borderRadius: '10px' }}>
             <p style={{ color: '#22C55E', fontSize: '13px', margin: 0 }}>
-              ✅ <strong>주가는 prices 시트에서 자동 로드됩니다.</strong> DPS와 국채수익률만 입력하면 됩니다.
+              ✅ <strong>배당 데이터는 Google Sheets의 dividends 탭에서 자동 로드됩니다.</strong>
+            </p>
+            <p style={{ color: '#888', fontSize: '12px', margin: '8px 0 0 0' }}>
+              데이터 수정이 필요한 경우 Google Sheets에서 직접 수정해주세요.
             </p>
           </div>
 
@@ -1052,18 +1261,21 @@ const DividendContent = ({ calculatedData, dividendInputs, setDividendInputs, qu
               <thead>
                 <tr style={{ borderBottom: '2px solid rgba(255,255,255,0.1)' }}>
                   <th style={{ padding: '12px', textAlign: 'left', color: '#888', fontSize: '12px' }}>기간</th>
-                  <th style={{ padding: '12px', textAlign: 'center', color: '#888', fontSize: '12px' }}>종가 ($) 🔒</th>
+                  <th style={{ padding: '12px', textAlign: 'center', color: '#888', fontSize: '12px' }}>종가 ($)</th>
                   <th style={{ padding: '12px', textAlign: 'center', color: '#888', fontSize: '12px' }}>DPS ($)</th>
-                  <th style={{ padding: '12px', textAlign: 'center', color: '#888', fontSize: '12px' }}>국채수익률 (%)</th>
+                  <th style={{ padding: '12px', textAlign: 'center', color: '#888', fontSize: '12px' }}>국채수익률</th>
                   <th style={{ padding: '12px', textAlign: 'center', color: '#888', fontSize: '12px' }}>시가배당률</th>
+                  <th style={{ padding: '12px', textAlign: 'center', color: '#888', fontSize: '12px' }}>데이터 상태</th>
                 </tr>
               </thead>
               <tbody>
                 {calculatedData.slice(-12).reverse().map((d, idx) => {
-                  const input = dividendInputs[d.period] || {};
-                  const closePrice = d.price || parseFloat(input.closePrice);
-                  const dps = parseFloat(input.dps);
+                  const divData = dividendData.find(dd => convertPeriod(dd.Period) === d.period) || {};
+                  const closePrice = d.price;
+                  const dps = parseFloat(divData.DPS);
+                  const govtBondYield = parseFloat(divData.GovtBondYield) || 0.045;
                   const divYield = closePrice && dps ? (dps / closePrice * 100).toFixed(2) + '%' : '-';
+                  const hasData = closePrice && dps;
                   
                   return (
                     <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
@@ -1071,27 +1283,39 @@ const DividendContent = ({ calculatedData, dividendInputs, setDividendInputs, qu
                       <td style={{ padding: '8px', textAlign: 'center' }}>
                         <span style={{
                           display: 'inline-block', padding: '8px 12px', 
-                          background: d.price ? 'rgba(34,197,94,0.1)' : 'rgba(255,255,255,0.05)',
-                          border: d.price ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(255,255,255,0.1)', 
-                          borderRadius: '6px', color: d.price ? '#22C55E' : '#666', fontSize: '12px', fontFamily: 'monospace', minWidth: '80px'
+                          background: closePrice ? 'rgba(34,197,94,0.1)' : 'rgba(255,255,255,0.05)',
+                          border: closePrice ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(255,255,255,0.1)', 
+                          borderRadius: '6px', color: closePrice ? '#22C55E' : '#666', fontSize: '12px', fontFamily: 'monospace', minWidth: '80px'
                         }}>
                           {closePrice ? `$${closePrice.toFixed(2)}` : '-'}
                         </span>
                       </td>
-                      <td style={{ padding: '8px' }}>
-                        <input type="number" step="0.01" placeholder="DPS" value={input.dps || ''}
-                          onChange={e => handleInputChange(d.period, 'dps', e.target.value)}
-                          style={{ width: '100%', padding: '8px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', color: '#22C55E', fontSize: '12px', textAlign: 'center', boxSizing: 'border-box' }}
-                        />
+                      <td style={{ padding: '8px', textAlign: 'center' }}>
+                        <span style={{
+                          display: 'inline-block', padding: '8px 12px', 
+                          background: dps ? 'rgba(59,130,246,0.1)' : 'rgba(255,255,255,0.05)',
+                          border: dps ? '1px solid rgba(59,130,246,0.3)' : '1px solid rgba(255,255,255,0.1)', 
+                          borderRadius: '6px', color: dps ? '#60a5fa' : '#666', fontSize: '12px', fontFamily: 'monospace', minWidth: '80px'
+                        }}>
+                          {dps ? `$${dps.toFixed(2)}` : '-'}
+                        </span>
                       </td>
-                      <td style={{ padding: '8px' }}>
-                        <input type="number" step="0.1" placeholder="4.5"
-                          value={input.govtBondYield ? (parseFloat(input.govtBondYield) * 100).toFixed(1) : ''}
-                          onChange={e => handleInputChange(d.period, 'govtBondYield', parseFloat(e.target.value) / 100 || '')}
-                          style={{ width: '100%', padding: '8px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', color: '#9CA3AF', fontSize: '12px', textAlign: 'center', boxSizing: 'border-box' }}
-                        />
+                      <td style={{ padding: '8px', textAlign: 'center', color: '#9CA3AF', fontSize: '12px', fontFamily: 'monospace' }}>
+                        {(govtBondYield * 100).toFixed(1)}%
                       </td>
                       <td style={{ padding: '10px', textAlign: 'center', color: '#3B82F6', fontSize: '13px', fontFamily: 'monospace' }}>{divYield}</td>
+                      <td style={{ padding: '8px', textAlign: 'center' }}>
+                        <span style={{
+                          padding: '4px 10px',
+                          borderRadius: '12px',
+                          fontSize: '11px',
+                          fontWeight: '600',
+                          background: hasData ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)',
+                          color: hasData ? '#22C55E' : '#EF4444'
+                        }}>
+                          {hasData ? '✓ 완료' : '○ 미입력'}
+                        </span>
+                      </td>
                     </tr>
                   );
                 })}
@@ -1101,10 +1325,10 @@ const DividendContent = ({ calculatedData, dividendInputs, setDividendInputs, qu
         </div>
       )}
 
-      {!latestData && activeSection !== 'input' && (
+      {!latestData && activeSection !== 'data' && (
         <div style={{ textAlign: 'center', padding: '80px 20px', color: '#666' }}>
           <div style={{ fontSize: '56px', marginBottom: '20px' }}>💰</div>
-          <div style={{ fontSize: '15px' }}>기업을 선택하고 배당 데이터를 입력해주세요.</div>
+          <div style={{ fontSize: '15px' }}>기업을 선택해주세요.</div>
         </div>
       )}
     </div>
@@ -1201,21 +1425,29 @@ const AnalysisContent = ({ selectedCompany }) => {
   }, [selectedCompany]);
 
   if (!selectedCompany) {
-    return <div style={{ textAlign: 'center', padding: '80px', color: '#666' }}><div style={{ fontSize: '56px', marginBottom: '20px' }}>🏢</div><div>기업을 선택해주세요.</div></div>;
+    return (
+      <div style={{ textAlign: 'center', padding: '80px', color: '#666' }}>
+        <div style={{ fontSize: '56px', marginBottom: '20px' }}>🔍</div>
+        <div>기업을 선택해주세요</div>
+      </div>
+    );
   }
 
   if (loading) return <div style={{ color: '#888', padding: '60px', textAlign: 'center' }}>⏳ 로딩 중...</div>;
 
   return (
     <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-      <h2 style={{ color: '#e0e0e0', fontSize: '20px', marginBottom: '24px' }}>🔍 기업분석: {selectedCompany}</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {SECTIONS.map(s => (
-          <div key={s.id} style={{ background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.1)' }}>
-            <h3 style={{ color: '#e0e0e0', fontSize: '16px', marginBottom: '16px' }}>{s.title}</h3>
-            <div style={{ color: analysis[s.id] ? '#e0e0e0' : '#666', fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap' }}>
-              {analysis[s.id] || '(내용 없음 - Google Sheets에서 추가해주세요)'}
-            </div>
+      <h2 style={{ color: '#e0e0e0', fontSize: '20px', marginBottom: '24px' }}>🔍 {selectedCompany} 기업 분석</h2>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {SECTIONS.map(section => (
+          <div key={section.id} style={{
+            background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)',
+            borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.1)'
+          }}>
+            <h3 style={{ color: '#e0e0e0', fontSize: '16px', marginBottom: '12px' }}>{section.title}</h3>
+            <p style={{ color: '#a0aec0', fontSize: '14px', lineHeight: '1.7', margin: 0, whiteSpace: 'pre-wrap' }}>
+              {analysis[section.id] || '데이터를 입력해주세요'}
+            </p>
           </div>
         ))}
       </div>
@@ -1234,55 +1466,53 @@ const JournalContent = ({ selectedCompany }) => {
     fetch(`${API_URL}?sheet=journal`)
       .then(res => res.json())
       .then(data => {
-        const arr = Array.isArray(data) ? data : [];
-        const filtered = selectedCompany ? arr.filter(d => d.Ticker === selectedCompany) : arr;
+        let filtered = Array.isArray(data) ? data : [];
+        if (selectedCompany) {
+          filtered = filtered.filter(j => j.Ticker === selectedCompany);
+        }
         setJournals(filtered.sort((a, b) => new Date(b.Date) - new Date(a.Date)));
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => { setJournals([]); setLoading(false); });
   }, [selectedCompany]);
-
-  const getActionStyle = (action) => {
-    switch(action) {
-      case '매수': return { color: '#10b981', icon: '🟢' };
-      case '매도': return { color: '#ef4444', icon: '🔴' };
-      default: return { color: '#f59e0b', icon: '🟡' };
-    }
-  };
 
   if (loading) return <div style={{ color: '#888', padding: '60px', textAlign: 'center' }}>⏳ 로딩 중...</div>;
 
   return (
     <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-      <h2 style={{ color: '#e0e0e0', fontSize: '20px', marginBottom: '24px' }}>📝 투자일지 {selectedCompany && `- ${selectedCompany}`}</h2>
-      
-      <div style={{ position: 'relative', paddingLeft: '40px' }}>
-        <div style={{ position: 'absolute', left: '14px', top: 0, bottom: 0, width: '2px', background: 'rgba(255,255,255,0.1)' }} />
-        {journals.map((j, idx) => {
-          const style = getActionStyle(j.Action);
-          return (
-            <div key={idx} style={{ position: 'relative', marginBottom: '24px' }}>
-              <div style={{ position: 'absolute', left: '-34px', top: '6px', width: '16px', height: '16px', borderRadius: '50%', background: style.color, border: '3px solid #1a1a2e' }} />
-              <div style={{ background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.1)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ color: style.color, fontWeight: '600' }}>{style.icon} {j.Action}</span>
-                    {j.Ticker && <span style={{ color: '#a78bfa' }}>{j.Ticker}</span>}
-                  </div>
-                  <span style={{ color: '#888', fontSize: '13px' }}>{j.Date}</span>
-                </div>
-                {j.Price && <div style={{ color: '#e0e0e0', fontSize: '22px', fontWeight: '700', marginBottom: '10px' }}>${parseFloat(j.Price).toLocaleString()}</div>}
-                {j.Memo && <div style={{ color: '#a0aec0', fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap' }}>{j.Memo}</div>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <h2 style={{ color: '#e0e0e0', fontSize: '20px', marginBottom: '24px' }}>
+        📝 투자 일지 {selectedCompany && `- ${selectedCompany}`}
+      </h2>
 
-      {journals.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '80px', color: '#666' }}>
+      {journals.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '80px 20px', color: '#666' }}>
           <div style={{ fontSize: '56px', marginBottom: '20px' }}>📝</div>
-          <div>투자일지가 없습니다. Google Sheets에서 추가해주세요.</div>
+          <div style={{ fontSize: '15px' }}>Google Sheets의 Journal 시트에 투자일지를 추가해주세요.</div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {journals.map((j, idx) => (
+            <div key={idx} style={{
+              background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)',
+              borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.1)'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ color: '#888', fontSize: '13px' }}>{j.Date}</span>
+                  {j.Ticker && <span style={{ padding: '3px 10px', background: 'rgba(59,130,246,0.15)', borderRadius: '12px', color: '#60a5fa', fontSize: '12px' }}>{j.Ticker}</span>}
+                </div>
+                {j.Action && (
+                  <span style={{
+                    padding: '4px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: '600',
+                    background: j.Action === '매수' ? 'rgba(34,197,94,0.2)' : j.Action === '매도' ? 'rgba(239,68,68,0.2)' : 'rgba(234,179,8,0.2)',
+                    color: j.Action === '매수' ? '#22C55E' : j.Action === '매도' ? '#EF4444' : '#EAB308'
+                  }}>{j.Action}</span>
+                )}
+              </div>
+              {j.Title && <h4 style={{ color: '#e0e0e0', fontSize: '15px', marginBottom: '8px' }}>{j.Title}</h4>}
+              <p style={{ color: '#a0aec0', fontSize: '14px', lineHeight: '1.7', margin: 0, whiteSpace: 'pre-wrap' }}>{j.Content}</p>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -1290,7 +1520,7 @@ const JournalContent = ({ selectedCompany }) => {
 };
 
 // ============================================
-// 메인 앱
+// 메인 컴포넌트
 // ============================================
 export default function FinancialDashboard() {
   const [rawData, setRawData] = useState(null);
@@ -1299,26 +1529,27 @@ export default function FinancialDashboard() {
   const [activeMainTab, setActiveMainTab] = useState('dividend');
   const [allData, setAllData] = useState([]);
   const [pricesData, setPricesData] = useState([]);
+  const [dividendsData, setDividendsData] = useState([]); // 새로 추가: 배당 데이터
   const [companies, setCompanies] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [prices, setPrices] = useState({});
-  const [dividendInputs, setDividendInputs] = useState({});
   const [isAdmin, setIsAdmin] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [adminPassword, setAdminPassword] = useState('');
   const [storedPassword, setStoredPassword] = useState('');
 
-  // 데이터 로드
+  // 데이터 로드 (dividends 탭 추가)
   useEffect(() => {
     setIsLoading(true);
     
     Promise.all([
       fetch(API_URL).then(res => res.json()),
       fetch(`${API_URL}?sheet=prices`).then(res => res.json()).catch(() => []),
+      fetch(`${API_URL}?sheet=dividends`).then(res => res.json()).catch(() => []), // 배당 데이터 로드
       fetch(`${API_URL}?sheet=settings`).then(res => res.json()).catch(() => [])
     ])
-      .then(([financialData, pricesResult, settingsData]) => {
+      .then(([financialData, pricesResult, dividendsResult, settingsData]) => {
         setAllData(financialData);
         const companyMap = new Map();
         financialData.forEach(row => {
@@ -1326,6 +1557,7 @@ export default function FinancialDashboard() {
         });
         setCompanies(Array.from(companyMap.entries()).map(([ticker, name]) => ({ ticker, name, label: `${ticker} - ${name}` })));
         setPricesData(Array.isArray(pricesResult) ? pricesResult : []);
+        setDividendsData(Array.isArray(dividendsResult) ? dividendsResult : []); // 배당 데이터 설정
         const pwRow = (Array.isArray(settingsData) ? settingsData : []).find(d => d.Key === 'adminPassword');
         if (pwRow) setStoredPassword(pwRow.Value);
         setIsLoading(false);
@@ -1363,7 +1595,10 @@ export default function FinancialDashboard() {
     
   }, [allData, pricesData]);
 
-  // TTM 계산 (확장된 버전 - 성장률, 듀퐁 등 포함)
+  // 선택된 기업의 배당 데이터 필터링
+  const companyDividendData = dividendsData.filter(d => d.Ticker === selectedCompany);
+
+  // TTM 계산 (확장된 버전 - 성장률, 듀폰 등 포함)
   useEffect(() => {
     if (!rawData || !rawData._quarters || rawData._quarters.length < 4) return;
     
@@ -1436,7 +1671,7 @@ export default function FinancialDashboard() {
       const nopat = ebit * (1 - taxRate);
       const roic = investedCapital > 0 ? nopat / investedCapital : null;
 
-      // 듀퐁 분석 지표
+      // 듀폰 분석 지표
       const profitMarginDupont = revenue > 0 ? netIncome / revenue : null;
       const assetTurnoverDupont = totalAssets > 0 ? revenue / totalAssets : null;
       const equityMultiplier = commonEquity > 0 ? totalAssets / commonEquity : null;
@@ -1501,7 +1736,7 @@ export default function FinancialDashboard() {
         dividendYield: null, // 배당 데이터 별도 입력 필요
         fcfYield,
         evFcf,
-        // 듀퐁
+        // 듀폰
         profitMarginDupont,
         assetTurnoverDupont,
         equityMultiplier,
@@ -1544,6 +1779,7 @@ export default function FinancialDashboard() {
   ];
 
   const loadedPriceCount = Object.keys(prices).length;
+  const loadedDividendCount = companyDividendData.length;
 
   return (
     <div style={{
@@ -1574,10 +1810,19 @@ export default function FinancialDashboard() {
             <option value="">-- 기업 선택 --</option>
             {companies.map(c => <option key={c.ticker} value={c.ticker}>{c.label}</option>)}
           </select>
-          {selectedCompany && loadedPriceCount > 0 && (
-            <span style={{ padding: '6px 12px', background: 'rgba(34,197,94,0.15)', borderRadius: '20px', color: '#22C55E', fontSize: '11px' }}>
-              ✅ 주가 {loadedPriceCount}개 자동로드
-            </span>
+          {selectedCompany && (
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {loadedPriceCount > 0 && (
+                <span style={{ padding: '6px 12px', background: 'rgba(34,197,94,0.15)', borderRadius: '20px', color: '#22C55E', fontSize: '11px' }}>
+                  ✅ 주가 {loadedPriceCount}개
+                </span>
+              )}
+              {loadedDividendCount > 0 && (
+                <span style={{ padding: '6px 12px', background: 'rgba(59,130,246,0.15)', borderRadius: '20px', color: '#60a5fa', fontSize: '11px' }}>
+                  ✅ 배당 {loadedDividendCount}개
+                </span>
+              )}
+            </div>
           )}
           {isAdmin ? (
             <button onClick={() => setIsAdmin(false)} style={{
@@ -1594,7 +1839,7 @@ export default function FinancialDashboard() {
         </div>
       </header>
 
-      {/* 배너 카드 (복구) */}
+      {/* 배너 카드 (4개로 확장) */}
       <BannerCardsRow />
 
       {/* 메인 탭 */}
@@ -1618,8 +1863,7 @@ export default function FinancialDashboard() {
         {activeMainTab === 'dividend' && (
           <DividendContent
             calculatedData={calculatedData}
-            dividendInputs={dividendInputs}
-            setDividendInputs={setDividendInputs}
+            dividendData={companyDividendData}
             quarters={quarters}
           />
         )}
