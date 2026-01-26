@@ -1002,7 +1002,10 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
     
     const closePrice = d.price || null;
     const dps = parseValue(divData.DPS);
-    const govtBondYield = parseValue(divData.GovtBondYield) ?? 0.045;
+    const rawGovtBondYield = parseValue(divData.GovtBondYield);
+    const govtBondYield = rawGovtBondYield !== null 
+      ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
+      : 0.045;
     const sharesOutstanding = d.shares || null;
     
     const eps = d.eps;
@@ -1010,10 +1013,10 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
     const operatingCashFlow = d.operatingCashFlow || d.cfoTTM;
     const fcf = d.freeCashFlow || d.fcfTTM;
     
-    const dividendYield = closePrice && dps ? dps / closePrice : null;
+    const dividendYield = closePrice && dps !== null ? dps / closePrice : null;
     const dividendSpread = dividendYield !== null ? dividendYield - govtBondYield : null;
-    const payoutRatio = eps && eps > 0 && dps ? dps / eps : null;
-    const totalDividend = dps && sharesOutstanding ? dps * sharesOutstanding : null;
+    const payoutRatio = eps && eps > 0 && dps !== null ? dps / eps : null;
+    const totalDividend = dps !== null && sharesOutstanding ? dps * sharesOutstanding : null;
     const dividendCoverage = fcf && totalDividend && totalDividend > 0 ? fcf / totalDividend : null;
     const ccr = operatingCashFlow && netIncome && netIncome > 0 ? operatingCashFlow / netIncome : null;
     const bps = d.bps;
@@ -1282,7 +1285,10 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                   const divData = dividendData.find(dd => convertPeriod(dd.Period) === d.period) || {};
                   const closePrice = d.price;
                   const dps = parseValue(divData.DPS);
-                  const govtBondYield = parseValue(divData.GovtBondYield) ?? 0.045;
+                  const rawGovtBondYield = parseValue(divData.GovtBondYield);
+                  const govtBondYield = rawGovtBondYield !== null 
+                  ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
+                  : 0.045;
                   const divYield = closePrice && dps ? (dps / closePrice * 100).toFixed(2) + '%' : '-';
                   const hasData = closePrice && dps;
                   
@@ -1637,9 +1643,9 @@ export default function FinancialDashboard() {
       const totalAssets = getBSValue('Total Assets') || null;
       const commonEquity = getBSValue('Common Equity') || null;
       const totalEquity = getBSValue('Total Equity') || null;
-      const totalLiabilities = getBSValue('Total Liabilities') || 0;
-      const totalDebt = getBSValue('Long-term Debt') || 0;
-      const cash = getBSValue('Cash And Equivalents') || 0;
+      const totalLiabilities = getBSValue('Total Liabilities');
+      const totalDebt = getBSValue('Long-term Debt');
+      const cash = getBSValue('Cash And Equivalents');
       const ppe = getBSValue('Property Plant And Equipment, Net') || 0;
       const goodwill = getBSValue('Goodwill') || 0;
       const intangibles = getBSValue('Other Intangibles') || 0;
@@ -1668,10 +1674,14 @@ export default function FinancialDashboard() {
       const bps = shares && commonEquity ? commonEquity / shares : null;
       const fcf = cfo - capex;
       const marketCap = price && shares ? price * shares : null;
-      const ev = marketCap !== null ? marketCap + totalDebt - cash : null;
+      const ev = (marketCap !== null && totalDebt !== null && cash !== null) 
+        ? marketCap + totalDebt - cash 
+        : null;
       
       // 투하자본 및 ROIC
-      const investedCapital = totalDebt + commonEquity - cash;
+      const investedCapital = (totalDebt !== null && commonEquity !== null && cash !== null) 
+        ? totalDebt + commonEquity - cash 
+        : null;
       const taxRate = ebt > 0 && taxExpense !== null ? Math.abs(taxExpense) / ebt : 0.21;
       const nopat = ebit * (1 - taxRate);
       const roic = investedCapital > 0 ? nopat / investedCapital : null;
@@ -1687,17 +1697,17 @@ export default function FinancialDashboard() {
       const croic = investedCapital > 0 ? fcf / investedCapital : null;
       const capexRatio = revenue > 0 ? capex / revenue : null;
       const qualityOfEarnings = netIncome > 0 ? cfo / netIncome : null;
-      const debtToEbitda = ebitda > 0 ? totalDebt / ebitda : null;
+      const debtToEbitda = ebitda > 0 && totalDebt !== null ? totalDebt / ebitda : null;
       const intangiblesRatio = totalAssets > 0 ? (goodwill + intangibles) / totalAssets : null;
-      const cashRatio = totalAssets > 0 ? cash / totalAssets : null;
+      const cashRatio = totalAssets > 0 && cash !== null ? cash / totalAssets : null;
       
       // WACC 근사 계산 (간단 버전)
       const E = commonEquity;
       const D = totalDebt;
-      const V = E + D;
+      const V = (E !== null && D !== null) ? E + D : null;
       const costOfEquity = 0.10;
       const costOfDebt = 0.05;
-      const calculatedWacc = V > 0 ? (E / V) * costOfEquity + (D / V) * costOfDebt * (1 - taxRate) : costOfEquity;
+      const calculatedWacc = V !== null && V > 0 ? (E / V) * costOfEquity + (D / V) * costOfDebt * (1 - taxRate) : costOfEquity;
       const roicWaccSpread = roic !== null ? roic - calculatedWacc : null;
 
       // 밸류에이션 지표
@@ -1726,9 +1736,9 @@ export default function FinancialDashboard() {
         ppeTurnover: ppe > 0 ? revenue / ppe : null,
         receivablesTurnover: accountsReceivable > 0 ? revenue / accountsReceivable : null,
         // 안정성
-        debtToEquity: totalEquity && totalEquity > 0 ? totalLiabilities / totalEquity : null,
+        debtToEquity: totalEquity && totalEquity > 0 && totalLiabilities !== null ? totalLiabilities / totalEquity : null,
         interestCoverage: interestExpense && interestExpense > 0 ? ebit / interestExpense : null,
-        leverageRatio: totalAssets > 0 ? totalDebt / totalAssets : null,
+        leverageRatio: totalAssets && totalAssets > 0 && totalDebt !== null ? totalDebt / totalAssets : null,
         // 현금흐름
         operatingCashFlow: cfo,
         freeCashFlow: fcf,
