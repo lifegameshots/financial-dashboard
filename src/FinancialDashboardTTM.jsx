@@ -421,12 +421,13 @@ const transformToSheetFormat = (data) => {
   };
 
   const balanceSheetFields = {
-    'Total Assets': 'Total Assets', 'Total Liabilities': 'Total Liabilities',
-    'Total Equity': 'Total Equity', 'Common Equity': 'Common Equity',
-    'Cash And Equivalents': 'Cash And Equivalents', 'Long-term Debt': 'Long-term Debt',
-    'Property Plant And Equipment, Net': 'Property Plant And Equipment, Net',
-    'Goodwill': 'Goodwill', 'Other Intangibles': 'Other Intangibles',
-    'Accounts Receivable, Net': 'Accounts Receivable'
+  'Total Assets': 'Total Assets', 'Total Liabilities': 'Total Liabilities',
+  'Total Equity': 'Total Equity', 'Common Equity': 'Common Equity',
+  'Cash And Equivalents': 'Cash And Equivalents', 'Long-term Debt': 'Long-term Debt',
+  'Short-term Borrowings': 'Short-term Borrowings',
+  'Property Plant And Equipment, Net': 'Property Plant And Equipment, Net',
+  'Goodwill': 'Goodwill', 'Other Intangibles': 'Other Intangibles',
+  'Accounts Receivable, Net': 'Accounts Receivable'
   };
 
   const cashFlowFields = {
@@ -1644,7 +1645,11 @@ export default function FinancialDashboard() {
       const commonEquity = getBSValue('Common Equity') || null;
       const totalEquity = getBSValue('Total Equity') || null;
       const totalLiabilities = getBSValue('Total Liabilities');
-      const totalDebt = getBSValue('Long-term Debt');
+      const longTermDebt = getBSValue('Long-term Debt');
+      const shortTermDebt = getBSValue('Short-term Borrowings');
+      const totalDebt = (longTermDebt !== null || shortTermDebt !== null)
+        ? (longTermDebt || 0) + (shortTermDebt || 0)
+        : null;
       const cash = getBSValue('Cash And Equivalents');
       const ppe = getBSValue('Property Plant And Equipment, Net') || 0;
       const goodwill = getBSValue('Goodwill') || 0;
