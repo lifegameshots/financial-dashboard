@@ -1003,7 +1003,26 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
     
     const closePrice = d.price || null;
     const dpsQuarterly = parseValue(divData.DPS);
-    const dps = dpsQuarterly !== null ? dpsQuarterly * 4 : null;  // 분기 DPS → 연간화
+    
+    // TTM DPS: 최근 4분기 합산
+    const getDpsTTM = () => {
+      let sum = 0;
+      let count = 0;
+      for (let j = 0; j < 4; j++) {
+        const targetIdx = idx - j;
+        if (targetIdx < 0) break;
+        const targetPeriod = calculatedData[targetIdx].period;
+        const targetDivData = dividendData.find(dd => convertPeriod(dd.Period) === targetPeriod);
+        const qDps = targetDivData ? parseValue(targetDivData.DPS) : null;
+        if (qDps !== null) {
+          sum += qDps;
+          count++;
+        }
+      }
+      return count === 4 ? sum : null;
+    };
+    const dps = getDpsTTM();
+    
     const rawGovtBondYield = parseValue(divData.GovtBondYield);
     const govtBondYield = rawGovtBondYield !== null 
       ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
@@ -1024,7 +1043,7 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
     const bps = d.bps;
     
     return {
-      ...d, period, closePrice, dps, govtBondYield, sharesOutstanding,
+      ...d, period, closePrice, dps, dpsQuarterly, govtBondYield, sharesOutstanding,
       dividendYield, dividendSpread, payoutRatio, totalDividend, dividendCoverage, ccr, eps, bps, netIncome, operatingCashFlow, fcf
     };
   });
@@ -1124,7 +1143,7 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                     <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                       <td style={{ padding: '10px', color: '#e0e0e0' }}>{d.period}</td>
                       <td style={{ padding: '10px', textAlign: 'right', color: '#60a5fa', fontFamily: 'monospace' }}>{d.closePrice ? `$${d.closePrice.toFixed(2)}` : '-'}</td>
-                      <td style={{ padding: '10px', textAlign: 'right', color: '#22C55E', fontFamily: 'monospace' }}>{d.dps ? `$${d.dps.toFixed(2)}` : '-'}</td>
+                      <td style={{ padding: '10px', textAlign: 'right', color: '#22C55E', fontFamily: 'monospace' }}>{d.dpsQuarterly ? `$${d.dpsQuarterly.toFixed(2)}` : '-'}</td>
                       <td style={{ padding: '10px', textAlign: 'right', color: '#3B82F6', fontFamily: 'monospace' }}>{formatValue(d.dividendYield, 'percent')}</td>
                       <td style={{ padding: '10px', textAlign: 'right', color: '#F59E0B', fontFamily: 'monospace' }}>{formatValue(d.payoutRatio, 'percent')}</td>
                       <td style={{ padding: '10px', textAlign: 'right', color: '#8B5CF6', fontFamily: 'monospace' }}>{formatValue(d.dividendCoverage, 'times')}</td>
@@ -1287,13 +1306,32 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                   const divData = dividendData.find(dd => convertPeriod(dd.Period) === d.period) || {};
                   const closePrice = d.price;
                   const dpsQuarterly = parseValue(divData.DPS);
-                  const dps = dpsQuarterly !== null ? dpsQuarterly * 4 : null;  // 분기 DPS → 연간화
                   const rawGovtBondYield = parseValue(divData.GovtBondYield);
                   const govtBondYield = rawGovtBondYield !== null 
                   ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
                   : 0.045;
+                  
+                  // TTM DPS: 최근 4분기 합산
+                  const getDpsTTMForDisplay = () => {
+                    const baseIdx = calculatedData.length - 1 - idx;  // reverse된 테이블이므로
+                    let sum = 0;
+                    let count = 0;
+                    for (let j = 0; j < 4; j++) {
+                      const targetIdx = baseIdx - j;
+                      if (targetIdx < 0) break;
+                      const targetPeriod = calculatedData[targetIdx]?.period;
+                      const targetDivData = dividendData.find(dd => convertPeriod(dd.Period) === targetPeriod);
+                      const qDps = targetDivData ? parseValue(targetDivData.DPS) : null;
+                      if (qDps !== null) {
+                        sum += qDps;
+                        count++;
+                      }
+                    }
+                    return count === 4 ? sum : null;
+                  };
+                  const dps = getDpsTTMForDisplay();
                   const divYield = closePrice && dps ? (dps / closePrice * 100).toFixed(2) + '%' : '-';
-                  const hasData = closePrice && dps;
+                  const hasData = closePrice && dpsQuarterly;
                   
                   return (
                     <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
@@ -1315,7 +1353,7 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                           border: dps ? '1px solid rgba(59,130,246,0.3)' : '1px solid rgba(255,255,255,0.1)', 
                           borderRadius: '6px', color: dps ? '#60a5fa' : '#666', fontSize: '12px', fontFamily: 'monospace', minWidth: '80px'
                         }}>
-                          {dps ? `$${dps.toFixed(2)}` : '-'}
+                          {dpsQuarterly ? `$${dpsQuarterly.toFixed(2)}` : '-'}
                         </span>
                       </td>
                       <td style={{ padding: '8px', textAlign: 'center', color: '#9CA3AF', fontSize: '12px', fontFamily: 'monospace' }}>
