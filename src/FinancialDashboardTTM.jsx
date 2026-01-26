@@ -440,7 +440,8 @@ const transformToSheetFormat = (data) => {
     Object.entries(fieldMapping).forEach(([csvField, sheetField]) => {
       sheet[sheetField] = {};
       sortedData.forEach((row, idx) => {
-        sheet[sheetField][quarters[idx]] = row[csvField] || null;
+      const val = row[csvField];
+        sheet[sheetField][quarters[idx]] = (val === undefined || val === '' || val === null) ? null : val;
       });
     });
     return sheet;
@@ -1000,8 +1001,8 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
     const divData = dividendData.find(dd => convertPeriod(dd.Period) === period) || {};
     
     const closePrice = d.price || null;
-    const dps = parseFloat(divData.DPS) || null;
-    const govtBondYield = parseFloat(divData.GovtBondYield) || 0.045;
+    const dps = parseValue(divData.DPS);
+    const govtBondYield = parseValue(divData.GovtBondYield) ?? 0.045;
     const sharesOutstanding = d.shares || null;
     
     const eps = d.eps;
@@ -1280,8 +1281,8 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                 {calculatedData.slice(-12).reverse().map((d, idx) => {
                   const divData = dividendData.find(dd => convertPeriod(dd.Period) === d.period) || {};
                   const closePrice = d.price;
-                  const dps = parseFloat(divData.DPS);
-                  const govtBondYield = parseFloat(divData.GovtBondYield) || 0.045;
+                  const dps = parseValue(divData.DPS);
+                  const govtBondYield = parseValue(divData.GovtBondYield) ?? 0.045;
                   const divYield = closePrice && dps ? (dps / closePrice * 100).toFixed(2) + '%' : '-';
                   const hasData = closePrice && dps;
                   
@@ -1630,12 +1631,12 @@ export default function FinancialDashboard() {
       const taxExpense = sumTTM(incomeStmt, 'Income Tax Expense');
       const netInterestRaw = sumTTM(incomeStmt, 'Net Interest Expenses');
       const interestExpense = (netInterestRaw && netInterestRaw > 0) ? netInterestRaw : null;
-      const shares = parseValue(incomeStmt['Weighted Average Basic Shares Out.']?.[currentQ]) || 1;
+      const shares = parseValue(incomeStmt['Weighted Average Basic Shares Out.']?.[currentQ]) || null;
       const epsTTM = sumTTM(incomeStmt, 'Basic EPS (Cont. Ops)');
       
-      const totalAssets = getBSValue('Total Assets') || 1;
-      const commonEquity = getBSValue('Common Equity') || 1;
-      const totalEquity = getBSValue('Total Equity') || 1;
+      const totalAssets = getBSValue('Total Assets') || null;
+      const commonEquity = getBSValue('Common Equity') || null;
+      const totalEquity = getBSValue('Total Equity') || null;
       const totalLiabilities = getBSValue('Total Liabilities') || 0;
       const totalDebt = getBSValue('Long-term Debt') || 0;
       const cash = getBSValue('Cash And Equivalents') || 0;
@@ -1652,7 +1653,7 @@ export default function FinancialDashboard() {
       const prevRevenue = sumPrevTTM(incomeStmt, 'Revenue');
       const prevEbit = sumPrevTTM(incomeStmt, 'Operating Income');
       const prevNetIncome = sumPrevTTM(incomeStmt, 'Net Income to Stockholders');
-      const prevShares = hasPrevYear ? (parseValue(incomeStmt['Weighted Average Basic Shares Out.']?.[allQuarters[prevYearIdx]]) || 1) : null;
+      const prevShares = hasPrevYear ? (parseValue(incomeStmt['Weighted Average Basic Shares Out.']?.[allQuarters[prevYearIdx]]) || null) : null;
       const prevEbitda = prevEbit !== null ? prevEbit + (sumPrevTTM(cashflow, 'Depreciation & Amortization (CF)') || 0) : null;
 
       const revenueGrowth = prevRevenue && prevRevenue !== 0 ? (revenue - prevRevenue) / Math.abs(prevRevenue) : null;
@@ -1661,10 +1662,10 @@ export default function FinancialDashboard() {
       const ebitdaGrowth = prevEbitda && prevEbitda !== 0 ? (ebitda - prevEbitda) / Math.abs(prevEbitda) : null;
 
       const price = prices[currentQ] ? parseFloat(prices[currentQ]) : null;
-      const eps = netIncome / shares;
+      const eps = shares ? netIncome / shares : null;
       const prevEps = hasPrevYear && prevNetIncome !== null && prevShares ? prevNetIncome / prevShares : null;
-      const epsGrowth = prevEps && prevEps !== 0 ? (eps - prevEps) / Math.abs(prevEps) : null;
-      const bps = commonEquity / shares;
+      const epsGrowth = eps !== null && prevEps && prevEps !== 0 ? (eps - prevEps) / Math.abs(prevEps) : null;
+      const bps = shares && commonEquity ? commonEquity / shares : null;
       const fcf = cfo - capex;
       const marketCap = price && shares ? price * shares : null;
       const ev = marketCap !== null ? marketCap + totalDebt - cash : null;
@@ -1677,8 +1678,8 @@ export default function FinancialDashboard() {
 
       // 듀폰 분석 지표
       const profitMarginDupont = revenue > 0 ? netIncome / revenue : null;
-      const assetTurnoverDupont = totalAssets > 0 ? revenue / totalAssets : null;
-      const equityMultiplier = commonEquity > 0 ? totalAssets / commonEquity : null;
+      const assetTurnoverDupont = totalAssets && totalAssets > 0 ? revenue / totalAssets : null;
+      const equityMultiplier = commonEquity && commonEquity > 0 && totalAssets ? totalAssets / commonEquity : null;
       const taxBurden = ebt > 0 ? netIncome / ebt : null;
       const interestBurden = ebit > 0 ? ebt / ebit : null;
 
@@ -1717,15 +1718,15 @@ export default function FinancialDashboard() {
         operatingMargin: revenue > 0 ? ebit / revenue : null,
         netProfitMargin: revenue > 0 ? netIncome / revenue : null,
         ebitdaMargin: revenue > 0 ? ebitda / revenue : null,
-        roe: commonEquity > 0 ? netIncome / commonEquity : null,
-        roa: totalAssets > 0 ? netIncome / totalAssets : null,
+        roe: commonEquity && commonEquity > 0 ? netIncome / commonEquity : null,
+        roa: totalAssets && totalAssets > 0 ? netIncome / totalAssets : null,
         roic,
         // 효율성
-        totalAssetTurnover: totalAssets > 0 ? revenue / totalAssets : null,
+        totalAssetTurnover: totalAssets && totalAssets > 0 ? revenue / totalAssets : null,
         ppeTurnover: ppe > 0 ? revenue / ppe : null,
         receivablesTurnover: accountsReceivable > 0 ? revenue / accountsReceivable : null,
         // 안정성
-        debtToEquity: totalEquity > 0 ? totalLiabilities / totalEquity : null,
+        debtToEquity: totalEquity && totalEquity > 0 ? totalLiabilities / totalEquity : null,
         interestCoverage: interestExpense && interestExpense > 0 ? ebit / interestExpense : null,
         leverageRatio: totalAssets > 0 ? totalDebt / totalAssets : null,
         // 현금흐름
