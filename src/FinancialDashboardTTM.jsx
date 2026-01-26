@@ -17,8 +17,16 @@ const convertPeriod = (period) => {
 };
 
 const parseValue = (val) => {
-  if (val === null || val === undefined || val === '-' || val === 'NM' || val === '') return null;
-  const num = parseFloat(val);
+  if (val === null || val === undefined || val === '' || val === '-' || val === 'NM') return null;
+  let str = String(val).trim();
+  // 괄호 음수 처리: "(123)" -> -123
+  const isNegativeParen = /^\([\d,.]+\)$/.test(str);
+  if (isNegativeParen) {
+    str = '-' + str.replace(/[()]/g, '');
+  }
+  // $, %, 콤마 제거
+  str = str.replace(/[$%,]/g, '');
+  const num = parseFloat(str);
   return isNaN(num) ? null : num;
 };
 
@@ -204,8 +212,8 @@ const METRIC_INFO = {
   },
   roic: {
     name: '투하자본이익률(ROIC)',
-    definition: 'ROIC = NOPAT (TTM) / Invested Capital',
-    interpretation: 'ROIC > WACC이면 가치 창출 가능성이 높음. 장기적으로 유지/상승하면 경쟁우위 가능성.',
+    definition: 'ROIC = NOPAT (TTM) / Invested Capital (장기부채 기준 근사치)',
+    interpretation: 'ROIC > WACC이면 가치 창출 가능성이 높음. ⚠️ 단기부채 미포함으로 실제보다 높게 나올 수 있음.',
     format: 'percent'
   },
   // 효율성
@@ -940,7 +948,7 @@ const FinancialMetricsContent = ({ calculatedData }) => {
     efficiency: ['totalAssetTurnover', 'ppeTurnover', 'receivablesTurnover'],
     stability: ['debtToEquity', 'interestCoverage', 'leverageRatio'],
     cashflow: ['operatingCashFlow', 'freeCashFlow', 'fcfMargin'],
-    valuation: ['per', 'pbr', 'earningsYield', 'dividendYield', 'fcfYield', 'evEbitda', 'eps', 'bps'],
+    valuation: ['per', 'pbr', 'earningsYield', 'fcfYield', 'evEbitda', 'eps', 'bps'],
     dupont: ['profitMarginDupont', 'assetTurnoverDupont', 'equityMultiplier', 'taxBurden', 'interestBurden'],
     advanced: ['croic', 'capexRatio', 'qualityOfEarnings', 'debtToEbitda', 'intangiblesRatio', 'cashRatio', 'roicWaccSpread']
   };
@@ -1534,10 +1542,6 @@ export default function FinancialDashboard() {
   const [selectedCompany, setSelectedCompany] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [prices, setPrices] = useState({});
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [showLoginModal, setShowLoginModal] = useState(false);
-  const [adminPassword, setAdminPassword] = useState('');
-  const [storedPassword, setStoredPassword] = useState('');
 
   // 데이터 로드 (dividends 탭 추가)
   useEffect(() => {
@@ -1546,10 +1550,9 @@ export default function FinancialDashboard() {
     Promise.all([
       fetch(API_URL).then(res => res.json()),
       fetch(`${API_URL}?sheet=prices`).then(res => res.json()).catch(() => []),
-      fetch(`${API_URL}?sheet=dividends`).then(res => res.json()).catch(() => []), // 배당 데이터 로드
-      fetch(`${API_URL}?sheet=settings`).then(res => res.json()).catch(() => [])
+      fetch(`${API_URL}?sheet=dividends`).then(res => res.json()).catch(() => [])
     ])
-      .then(([financialData, pricesResult, dividendsResult, settingsData]) => {
+      .then(([financialData, pricesResult, dividendsResult]) => {
         setAllData(financialData);
         const companyMap = new Map();
         financialData.forEach(row => {
@@ -1557,9 +1560,7 @@ export default function FinancialDashboard() {
         });
         setCompanies(Array.from(companyMap.entries()).map(([ticker, name]) => ({ ticker, name, label: `${ticker} - ${name}` })));
         setPricesData(Array.isArray(pricesResult) ? pricesResult : []);
-        setDividendsData(Array.isArray(dividendsResult) ? dividendsResult : []); // 배당 데이터 설정
-        const pwRow = (Array.isArray(settingsData) ? settingsData : []).find(d => d.Key === 'adminPassword');
-        if (pwRow) setStoredPassword(pwRow.Value);
+        setDividendsData(Array.isArray(dividendsResult) ? dividendsResult : []);
         setIsLoading(false);
       })
       .catch(() => setIsLoading(false));
@@ -1627,7 +1628,8 @@ export default function FinancialDashboard() {
       const netIncome = sumTTM(incomeStmt, 'Net Income to Stockholders');
       const ebt = sumTTM(incomeStmt, 'EBT, Incl. Unusual Items');
       const taxExpense = sumTTM(incomeStmt, 'Income Tax Expense');
-      const interestExpense = Math.abs(sumTTM(incomeStmt, 'Net Interest Expenses') || 0);
+      const netInterestRaw = sumTTM(incomeStmt, 'Net Interest Expenses');
+      const interestExpense = (netInterestRaw && netInterestRaw > 0) ? netInterestRaw : null;
       const shares = parseValue(incomeStmt['Weighted Average Basic Shares Out.']?.[currentQ]) || 1;
       const epsTTM = sumTTM(incomeStmt, 'Basic EPS (Cont. Ops)');
       
@@ -1646,20 +1648,22 @@ export default function FinancialDashboard() {
       const capex = Math.abs(sumTTM(cashflow, 'Capital Expenditures') || 0);
       const da = sumTTM(cashflow, 'Depreciation & Amortization (CF)');
 
-      // 전년 대비 성장률 계산
+      // 전년 대비 성장률 계산 (일부는 eps 선언 후 계산)
       const prevRevenue = sumPrevTTM(incomeStmt, 'Revenue');
       const prevEbit = sumPrevTTM(incomeStmt, 'Operating Income');
-      const prevEps = hasPrevYear ? sumPrevTTM(incomeStmt, 'Basic EPS (Cont. Ops)') : null;
+      const prevNetIncome = sumPrevTTM(incomeStmt, 'Net Income to Stockholders');
+      const prevShares = hasPrevYear ? (parseValue(incomeStmt['Weighted Average Basic Shares Out.']?.[allQuarters[prevYearIdx]]) || 1) : null;
       const prevEbitda = prevEbit !== null ? prevEbit + (sumPrevTTM(cashflow, 'Depreciation & Amortization (CF)') || 0) : null;
 
       const revenueGrowth = prevRevenue && prevRevenue !== 0 ? (revenue - prevRevenue) / Math.abs(prevRevenue) : null;
       const ebitGrowth = prevEbit && prevEbit !== 0 ? (ebit - prevEbit) / Math.abs(prevEbit) : null;
-      const epsGrowth = prevEps && prevEps !== 0 ? (epsTTM - prevEps) / Math.abs(prevEps) : null;
       const ebitda = ebit + da;
       const ebitdaGrowth = prevEbitda && prevEbitda !== 0 ? (ebitda - prevEbitda) / Math.abs(prevEbitda) : null;
 
       const price = prices[currentQ] ? parseFloat(prices[currentQ]) : null;
       const eps = netIncome / shares;
+      const prevEps = hasPrevYear && prevNetIncome !== null && prevShares ? prevNetIncome / prevShares : null;
+      const epsGrowth = prevEps && prevEps !== 0 ? (eps - prevEps) / Math.abs(prevEps) : null;
       const bps = commonEquity / shares;
       const fcf = cfo - capex;
       const marketCap = price && shares ? price * shares : null;
@@ -1722,7 +1726,7 @@ export default function FinancialDashboard() {
         receivablesTurnover: accountsReceivable > 0 ? revenue / accountsReceivable : null,
         // 안정성
         debtToEquity: totalEquity > 0 ? totalLiabilities / totalEquity : null,
-        interestCoverage: interestExpense > 0 ? ebit / interestExpense : null,
+        interestCoverage: interestExpense && interestExpense > 0 ? ebit / interestExpense : null,
         leverageRatio: totalAssets > 0 ? totalDebt / totalAssets : null,
         // 현금흐름
         operatingCashFlow: cfo,
@@ -1760,15 +1764,6 @@ export default function FinancialDashboard() {
     setCalculatedData(result);
   }, [rawData, prices]);
 
-  const handleAdminLogin = () => {
-    if (adminPassword === storedPassword) {
-      setIsAdmin(true);
-      setShowLoginModal(false);
-      setAdminPassword('');
-    } else {
-      alert('비밀번호가 틀렸습니다.');
-    }
-  };
 
   const mainTabs = [
     { id: 'dividend', name: '💰 배당투자', icon: '💰' },
@@ -1824,18 +1819,7 @@ export default function FinancialDashboard() {
               )}
             </div>
           )}
-          {isAdmin ? (
-            <button onClick={() => setIsAdmin(false)} style={{
-              padding: '10px 16px', background: 'rgba(16,185,129,0.2)',
-              border: 'none', borderRadius: '8px', color: '#10b981', cursor: 'pointer', fontSize: '13px'
-            }}>🔓 관리자</button>
-          ) : (
-            <button onClick={() => setShowLoginModal(true)} style={{
-              padding: '10px 16px', background: 'rgba(255,255,255,0.05)',
-              border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px',
-              color: '#888', cursor: 'pointer', fontSize: '13px'
-            }}>🔒 로그인</button>
-          )}
+
         </div>
       </header>
 
@@ -1858,39 +1842,33 @@ export default function FinancialDashboard() {
         ))}
       </nav>
 
-      {/* 콘텐츠 */}
+     {/* 콘텐츠 */}
       <main style={{ padding: '24px', minHeight: 'calc(100vh - 200px)' }}>
-        {activeMainTab === 'dividend' && (
-          <DividendContent
-            calculatedData={calculatedData}
-            dividendData={companyDividendData}
-            quarters={quarters}
-          />
-        )}
+        {isLoading ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px', color: '#888' }}>
+            <div style={{ fontSize: '48px', marginBottom: '16px' }}>⏳</div>
+            <div style={{ fontSize: '16px' }}>데이터를 불러오는 중...</div>
+          </div>
+        ) : (
+          <>
+            {activeMainTab === 'dividend' && (
+              <DividendContent
+                calculatedData={calculatedData}
+                dividendData={companyDividendData}
+                quarters={quarters}
+              />
+            )}
 
-        {activeMainTab === 'financial' && (
-          <FinancialMetricsContent calculatedData={calculatedData} />
-        )}
+            {activeMainTab === 'financial' && (
+              <FinancialMetricsContent calculatedData={calculatedData} />
+            )}
 
-        {activeMainTab === 'analysis' && <AnalysisContent selectedCompany={selectedCompany} />}
-        {activeMainTab === 'journal' && <JournalContent selectedCompany={selectedCompany} />}
-        {activeMainTab === 'quotes' && <QuotesContent />}
+            {activeMainTab === 'analysis' && <AnalysisContent selectedCompany={selectedCompany} />}
+            {activeMainTab === 'journal' && <JournalContent selectedCompany={selectedCompany} />}
+            {activeMainTab === 'quotes' && <QuotesContent />}
+          </>
+        )}
       </main>
-
-      {/* 로그인 모달 */}
-      <Modal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} title="🔒 관리자 로그인" width="400px">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <input type="password" placeholder="비밀번호" value={adminPassword}
-            onChange={e => setAdminPassword(e.target.value)}
-            onKeyPress={e => e.key === 'Enter' && handleAdminLogin()}
-            style={{ padding: '14px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#e0e0e0' }}
-          />
-          <button onClick={handleAdminLogin} style={{
-            padding: '14px', background: 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)',
-            border: 'none', borderRadius: '8px', color: '#fff', cursor: 'pointer', fontWeight: '600'
-          }}>로그인</button>
-        </div>
-      </Modal>
     </div>
   );
 }
