@@ -1,7 +1,7 @@
 // api/insights/generate.js
 // AI 인사이트 생성 API (Gemini 코드 포함)
-
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+// 변경 (2.5 Flash)
+const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-04-17:generateContent';
 
 // ============================================
 // Gemini API 호출
@@ -146,7 +146,7 @@ export default async function handler(req, res) {
       Period: period || 'latest',
       Type: type || 'valuation_summary',
       PromptVersion: promptVersion || 'v1',
-      Model: 'gemini-2.0-flash',
+      Model: 'gemini-2.5-flash',
       AsOf: new Date().toISOString().split('T')[0],
       InputSnapshot: JSON.stringify(inputs),
       OutputText: result.text,
