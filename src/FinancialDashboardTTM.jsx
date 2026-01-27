@@ -2569,7 +2569,7 @@ export default function FinancialDashboard() {
           </select>
           {selectedCompany && (
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              {latestPrice && (
+              {(priceLive?.price || latestPrice) && (
                 <span style={{ 
                   padding: '6px 12px', 
                   background: 'linear-gradient(135deg, rgba(34,197,94,0.2), rgba(59,130,246,0.2))', 
@@ -2579,9 +2579,10 @@ export default function FinancialDashboard() {
                   fontWeight: '700',
                   fontFamily: 'monospace',
                   border: '1px solid rgba(34,197,94,0.3)'
-                }}>
-                  💵 ${latestPrice.toFixed(2)}
-                </span>
+                  }}>
+            💵 ${(priceLive?.price || latestPrice).toFixed(2)}
+              {priceLive?.price && <span style={{ fontSize: '10px', marginLeft: '4px', opacity: 0.7 }}>(실시간)</span>}
+              </span>
               )}
               {loadedPriceCount > 0 && (
                 <span style={{ padding: '6px 12px', background: 'rgba(34,197,94,0.15)', borderRadius: '20px', color: '#22C55E', fontSize: '11px' }}>
