@@ -2663,56 +2663,6 @@ export default function FinancialDashboard() {
   );
 }
 
-// ============================================
-// 메인 컴포넌트
-// ============================================
-export default function FinancialDashboard() {
-  const [rawData, setRawData] = useState(null);
-  const [calculatedData, setCalculatedData] = useState([]);
-  const [quarters, setQuarters] = useState([]);
-  const [activeMainTab, setActiveMainTab] = useState('dividend');
-  const [allData, setAllData] = useState([]);
-  const [pricesData, setPricesData] = useState([]);
-  const [dividendsData, setDividendsData] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [selectedCompany, setSelectedCompany] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [prices, setPrices] = useState({});
-  const [companyMeta, setCompanyMeta] = useState(null);
-  
-  // ✅ 추가된 상태 변수들
-  const [priceLive, setPriceLive] = useState(null);
-  const [importantMetrics, setImportantMetrics] = useState([]);
-  const [importantMetricsReasoning, setImportantMetricsReasoning] = useState('');
-  const [importantMetricsLoading, setImportantMetricsLoading] = useState(false);
-
-  // ✅ 중요 지표 API 호출 함수
-  const fetchImportantMetrics = async (ticker, sector, industry, businessType, notes) => {
-    setImportantMetricsLoading(true);
-    try {
-      const response = await fetch('/api/insights/importance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ticker, sector, industry, businessType, notes })
-      });
-      const result = await response.json();
-      if (result.ok && result.data) {
-        setImportantMetrics(result.data.importantMetrics || []);
-        setImportantMetricsReasoning(result.data.reasoning || '');
-      } else {
-        // 폴백 기본 지표
-        setImportantMetrics(['roic', 'fcfMargin', 'roe', 'debtToEquity', 'operatingMargin', 'revenueGrowth', 'dividendCoverage']);
-        setImportantMetricsReasoning('AI 응답 실패로 기본 지표를 표시합니다.');
-      }
-    } catch (err) {
-      console.error('Important metrics fetch error:', err);
-      setImportantMetrics(['roic', 'fcfMargin', 'roe', 'debtToEquity', 'operatingMargin', 'revenueGrowth', 'dividendCoverage']);
-      setImportantMetricsReasoning('네트워크 오류로 기본 지표를 표시합니다.');
-    } finally {
-      setImportantMetricsLoading(false);
-    }
-  };
-
   // 데이터 로드
   useEffect(() => {
     setIsLoading(true);
