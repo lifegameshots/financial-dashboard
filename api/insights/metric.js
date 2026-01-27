@@ -86,7 +86,7 @@ function formatMarketCap(marketCap, currency) {
 function buildMetricPrompt(inputs) {
   const { 
     ticker, metricKey, metricName, value, format, definition, interpretation, signal, 
-    sector, industry, companyDescription, currentPrice, priceChange, priceChangePercent, 
+    sector, industry, businessType, notes, currentPrice, priceChange, priceChangePercent, 
     marketCap, currency, isImportantMetric 
   } = inputs;
 
@@ -106,7 +106,8 @@ function buildMetricPrompt(inputs) {
 - 티커: ${ticker}
 - 섹터: ${sector || '미지정'}
 - 산업: ${industry || '미지정'}
-- 기업 설명: ${companyDescription || '미제공'}
+- 사업유형: ${businessType || '미지정'} (B2B/B2C 등)
+- 비고: ${notes || '미제공'}
 - 현재 주가: ${currentPrice ? `$${currentPrice.toFixed(2)} ${currency || 'USD'}` : '미제공'} ${priceChangeText ? `(${priceChangeText})` : ''}
 - 시가총액: ${marketCapText}
 
@@ -159,7 +160,7 @@ export default async function handler(req, res) {
   try {
     const { 
       ticker, metricKey, metricName, value, format, definition, interpretation, signal, 
-      sector, industry, companyDescription, currentPrice, priceChange, priceChangePercent, 
+      sector, industry, businessType, notes, currentPrice, priceChange, priceChangePercent, 
       marketCap, currency, isImportantMetric 
     } = req.body;
 
@@ -180,7 +181,8 @@ export default async function handler(req, res) {
       signal: signal || 'N/A',
       sector,
       industry,
-      companyDescription,
+      businessType,
+      notes,
       currentPrice,
       priceChange,
       priceChangePercent,
