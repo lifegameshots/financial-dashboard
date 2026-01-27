@@ -860,6 +860,14 @@ const DividendSignalCard = ({ metricKey, title, value, format, thresholds, rever
 
   const info = DIVIDEND_METRIC_INFO[metricKey];
   
+  // 🔧 수정: ticker/metricKey/value 변경 시 상태 초기화
+  useEffect(() => {
+    setAiInsight(null);
+    setError(null);
+    setIsExpanded(false);
+    setIsLoading(false);
+  }, [ticker, metricKey, value]);
+  
   // 신호 계산
   let signal;
   if (specialCheck === 'payoutRatio') {
@@ -877,17 +885,22 @@ const DividendSignalCard = ({ metricKey, title, value, format, thresholds, rever
   }
 
   // AI 해석 요청
-  const fetchAiInsight = async () => {
-    if (aiInsight || isLoading) return;
-    if (!ticker) {
-      setError('기업을 먼저 선택해주세요.');
-      return;
-    }
-    
-    setIsLoading(true);
-    setError(null);
+  const fetchAiInsight = async (force = false) => {
+  // force가 true면 캐시 무시하고 재요청
+  if (!force && (aiInsight || isLoading)) return;
+  if (!ticker) {
+    setError('기업을 먼저 선택해주세요.');
+    return;
+  }
+  
+  setIsLoading(true);
+  setError(null);
+  // 🔧 추가: force 호출 시 기존 결과 초기화
+  if (force) {
+    setAiInsight(null);
+  }
 
-    try {
+  try {
       const response = await fetch('/api/insights/metric', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -999,9 +1012,10 @@ const DividendSignalCard = ({ metricKey, title, value, format, thresholds, rever
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <span style={{ color: '#a78bfa', fontSize: '11px', fontWeight: '600' }}>🤖 AI 해석</span>
-              {aiInsight && (
+              {/* 🔧 수정: 항상 새로고침 버튼 표시 (로딩 중이 아닐 때) */}
+              {!isLoading && (
                 <button
-                  onClick={(e) => { e.stopPropagation(); setAiInsight(null); fetchAiInsight(); }}
+                  onClick={(e) => { e.stopPropagation(); fetchAiInsight(true); }}
                   style={{
                     padding: '2px 8px', background: 'rgba(139,92,246,0.2)', border: 'none',
                     borderRadius: '4px', color: '#a78bfa', fontSize: '10px', cursor: 'pointer'
@@ -1347,13 +1361,14 @@ const DividendContent = ({ calculatedData, dividendData, quarters, selectedCompa
           <h3 style={{ color: '#e0e0e0', fontSize: '18px', marginBottom: '20px' }}>📊 배당 투자 핵심 지표 요약</h3>
           
           {/* DividendSignalCard로 교체 */}
+          {/* 🔧 수정: DividendSignalCard에 key 추가하여 기업 변경 시 강제 리마운트 */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-            <DividendSignalCard metricKey="dividendYield" title="시가배당률" value={latestData.dividendYield} format="percent" thresholds={{ green: 0.03, yellow: 0.02 }} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
-            <DividendSignalCard metricKey="dividendSpread" title="배당 스프레드" value={latestData.dividendSpread} format="percent" thresholds={SIGNAL_THRESHOLDS.dividendSpread} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
-            <DividendSignalCard metricKey="payoutRatio" title="배당성향" value={latestData.payoutRatio} format="percent" thresholds={SIGNAL_THRESHOLDS.payoutRatio} specialCheck="payoutRatio" ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
-            <DividendSignalCard metricKey="dividendCoverage" title="배당 커버리지" value={latestData.dividendCoverage} format="times" thresholds={SIGNAL_THRESHOLDS.dividendCoverage} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
-            <DividendSignalCard metricKey="ccr" title="현금전환비율(CCR)" value={latestData.ccr} format="times" thresholds={SIGNAL_THRESHOLDS.ccr} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
-            <DividendSignalCard metricKey="dividendStreak" title="배당 연속 증가" value={dividendStreak} format="years" thresholds={SIGNAL_THRESHOLDS.dividendStreak} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
+            <DividendSignalCard key={`${selectedCompany}-dividendYield`} metricKey="dividendYield" title="시가배당률" value={latestData.dividendYield} format="percent" thresholds={{ green: 0.03, yellow: 0.02 }} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
+            <DividendSignalCard key={`${selectedCompany}-dividendSpread`} metricKey="dividendSpread" title="배당 스프레드" value={latestData.dividendSpread} format="percent" thresholds={SIGNAL_THRESHOLDS.dividendSpread} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
+            <DividendSignalCard key={`${selectedCompany}-payoutRatio`} metricKey="payoutRatio" title="배당성향" value={latestData.payoutRatio} format="percent" thresholds={SIGNAL_THRESHOLDS.payoutRatio} specialCheck="payoutRatio" ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
+            <DividendSignalCard key={`${selectedCompany}-dividendCoverage`} metricKey="dividendCoverage" title="배당 커버리지" value={latestData.dividendCoverage} format="times" thresholds={SIGNAL_THRESHOLDS.dividendCoverage} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
+            <DividendSignalCard key={`${selectedCompany}-ccr`} metricKey="ccr" title="현금전환비율(CCR)" value={latestData.ccr} format="times" thresholds={SIGNAL_THRESHOLDS.ccr} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
+            <DividendSignalCard key={`${selectedCompany}-dividendStreak`} metricKey="dividendStreak" title="배당 연속 증가" value={dividendStreak} format="years" thresholds={SIGNAL_THRESHOLDS.dividendStreak} ticker={selectedCompany} sector={companyMeta?.sector} industry={companyMeta?.industry} />
           </div>
 
           <div style={{ background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(34,197,94,0.3)', marginBottom: '24px' }}>
@@ -2075,6 +2090,15 @@ export default function FinancialDashboard() {
 
   const loadedPriceCount = Object.keys(prices).length;
   const loadedDividendCount = companyDividendData.length;
+  
+  // 🔧 수정: 최신 주가 가져오기 (헤더 표시용)
+  const getLatestPrice = () => {
+    if (calculatedData.length === 0) return null;
+    const latest = calculatedData[calculatedData.length - 1];
+    return latest?.price || null;
+  };
+  
+  const latestPrice = getLatestPrice();
 
   return (
     <div style={{
@@ -2105,8 +2129,23 @@ export default function FinancialDashboard() {
             <option value="">-- 기업 선택 --</option>
             {companies.map(c => <option key={c.ticker} value={c.ticker}>{c.label}</option>)}
           </select>
-          {selectedCompany && (
-            <div style={{ display: 'flex', gap: '8px' }}>
+         {selectedCompany && (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              {/* 🔧 수정: 최신 주가 금액 표시 추가 */}
+              {latestPrice && (
+                <span style={{ 
+                  padding: '6px 12px', 
+                  background: 'linear-gradient(135deg, rgba(34,197,94,0.2), rgba(59,130,246,0.2))', 
+                  borderRadius: '20px', 
+                  color: '#22C55E', 
+                  fontSize: '13px',
+                  fontWeight: '700',
+                  fontFamily: 'monospace',
+                  border: '1px solid rgba(34,197,94,0.3)'
+                }}>
+                  💵 ${latestPrice.toFixed(2)}
+                </span>
+              )}
               {loadedPriceCount > 0 && (
                 <span style={{ padding: '6px 12px', background: 'rgba(34,197,94,0.15)', borderRadius: '20px', color: '#22C55E', fontSize: '11px' }}>
                   ✅ 주가 {loadedPriceCount}개
