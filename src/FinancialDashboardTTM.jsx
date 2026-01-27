@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ComposedChart, Area, Bar, BarChart, ReferenceLine } from 'recharts';
 
 // ============================================
@@ -19,12 +19,10 @@ const convertPeriod = (period) => {
 const parseValue = (val) => {
   if (val === null || val === undefined || val === '' || val === '-' || val === 'NM') return null;
   let str = String(val).trim();
-  // 괄호 음수 처리: "(123)" -> -123
   const isNegativeParen = /^\([\d,.]+\)$/.test(str);
   if (isNegativeParen) {
     str = '-' + str.replace(/[()]/g, '');
   }
-  // $, %, 콤마 제거
   str = str.replace(/[$%,]/g, '');
   const num = parseFloat(str);
   return isNaN(num) ? null : num;
@@ -51,6 +49,25 @@ const formatChartLabel = (value, format) => {
     case 'number': return Math.abs(value) >= 1000 ? `${(value / 1000).toFixed(0)}B` : value.toFixed(0);
     default: return value.toFixed(1);
   }
+};
+
+// 날짜 경과일 계산
+const getDaysAgo = (dateString) => {
+  if (!dateString) return null;
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffTime = now - date;
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays;
+};
+
+// Stale 상태 판별
+const getStaleStatus = (dateString) => {
+  const daysAgo = getDaysAgo(dateString);
+  if (daysAgo === null) return { level: 'unknown', text: '날짜 없음', color: '#9CA3AF' };
+  if (daysAgo < 3) return { level: 'fresh', text: '', color: '#22C55E' };
+  if (daysAgo < 7) return { level: 'warning', text: `${daysAgo}일 전`, color: '#EAB308' };
+  return { level: 'stale', text: `${daysAgo}일+ 전 (업데이트 권장)`, color: '#EF4444' };
 };
 
 // ============================================
@@ -148,254 +165,46 @@ const BANNER_CONTENTS = {
 // 지표 정보 상수 (툴팁용)
 // ============================================
 const METRIC_INFO = {
-  // 성장성
-  revenueGrowth: {
-    name: '매출 성장률(YoY)',
-    definition: '전년 대비 매출 증가율 (TTM 기준)',
-    interpretation: '지속적으로 플러스이면 기업 외형이 성장 중. 급격한 변동은 경기/일회성 요인 점검 필요.',
-    format: 'percent'
-  },
-  epsGrowth: {
-    name: 'EPS 성장률(YoY)',
-    definition: '전년 대비 주당순이익 증가율 (TTM 기준)',
-    interpretation: '장기적으로 꾸준히 증가하면 이익 성장과 주주가치 개선 가능성. 감소가 반복되면 이익 구조 점검.',
-    format: 'percent'
-  },
-  ebitGrowth: {
-    name: 'EBIT 성장률(YoY)',
-    definition: '전년 대비 영업이익 증가율 (TTM 기준)',
-    interpretation: '매출보다 빠르게 증가하면 레버리지 효과(마진 개선) 가능. 감소하면 비용 구조/경쟁 심화 체크.',
-    format: 'percent'
-  },
-  ebitdaGrowth: {
-    name: 'EBITDA 성장률(YoY)',
-    definition: '전년 대비 EBITDA 증가율 (TTM 기준)',
-    interpretation: '현금창출력(감가상각 이전) 성장 확인. 큰 변동은 비용/일회성/회계 분류 변화 점검.',
-    format: 'percent'
-  },
-  // 수익성
-  grossMargin: {
-    name: '매출총이익률(Gross Margin)',
-    definition: '매출총이익 / 매출 (TTM)',
-    interpretation: '원가 관리 능력을 보여줌. 하락 시 원자재/인건비 상승 또는 가격경쟁력 약화 가능성.',
-    format: 'percent'
-  },
-  operatingMargin: {
-    name: '영업이익률(Operating Margin)',
-    definition: '영업이익률(본업 마진) = EBIT / Revenue (TTM)',
-    interpretation: '높을수록 본업 수익성이 우수. 장기 하락은 가격경쟁/비용상승/수요 둔화 가능성.',
-    format: 'percent'
-  },
-  netProfitMargin: {
-    name: '순이익률(Net Profit Margin)',
-    definition: '순이익률 = Net Income / Revenue (TTM)',
-    interpretation: '영업 외 손익/세금/금융비용까지 반영. 영업이익률 대비 급격한 괴리는 비영업 요인 점검.',
-    format: 'percent'
-  },
-  ebitdaMargin: {
-    name: 'EBITDA 마진',
-    definition: 'EBITDA 마진 = EBITDA / Revenue (TTM)',
-    interpretation: '감가상각 영향을 제거한 수익성. 자본집약 업종 비교에 유용.',
-    format: 'percent'
-  },
-  roe: {
-    name: '자기자본이익률(ROE)',
-    definition: 'ROE = Net Income (TTM) / Common Equity',
-    interpretation: '높고 안정적이면 자본 효율 우수. 레버리지로 ROE가 높아질 수 있어 부채비율과 함께 확인.',
-    format: 'percent'
-  },
-  roa: {
-    name: '총자산이익률(ROA)',
-    definition: 'ROA = Net Income (TTM) / Total Assets',
-    interpretation: '자산 대비 이익창출력. 자산이 큰 업종은 상대적으로 낮을 수 있으니 업종 비교가 중요.',
-    format: 'percent'
-  },
-  roic: {
-    name: '투하자본이익률(ROIC)',
-    definition: 'ROIC = NOPAT (TTM) / Invested Capital (장기부채 기준 근사치)',
-    interpretation: 'ROIC > WACC이면 가치 창출 가능성이 높음. ⚠️ 단기부채 미포함으로 실제보다 높게 나올 수 있음.',
-    format: 'percent'
-  },
-  // 효율성
-  totalAssetTurnover: {
-    name: '총자산회전율',
-    definition: '총자산회전율 = Revenue (TTM) / Total Assets',
-    interpretation: '높을수록 자산 활용 효율이 좋음. 하락 추세면 자산이 늘었는데 매출이 따라오지 못할 수 있음.',
-    format: 'times'
-  },
-  ppeTurnover: {
-    name: '유형자산회전율',
-    definition: '유형자산회전율 = Revenue (TTM) / PP&E Net',
-    interpretation: '높을수록 설비 효율 우수. 투자(증설) 직후에는 일시적으로 낮아질 수 있음.',
-    format: 'times'
-  },
-  receivablesTurnover: {
-    name: '매출채권회전율',
-    definition: '매출채권회전율 = Revenue (TTM) / Accounts Receivable',
-    interpretation: '낮아지면 회수 지연/신용리스크 가능성. 급락 시 대손/경기 둔화 점검.',
-    format: 'times'
-  },
-  // 안정성
-  debtToEquity: {
-    name: '부채비율',
-    definition: '부채비율 = Total Liabilities / Total Equity',
-    interpretation: '높을수록 재무레버리지 위험 증가. 업종 특성 고려 필요(금융/유틸리티 등).',
-    format: 'times'
-  },
-  interestCoverage: {
-    name: '이자보상배율',
-    definition: '이자보상배율 = EBIT (TTM) / Interest Expense (TTM)',
-    interpretation: '높을수록 이자 지급 능력 양호. 1 미만이면 이자도 못 갚는 위험 구간.',
-    format: 'times'
-  },
-  leverageRatio: {
-    name: '차입금비율',
-    definition: '차입금비율 = Total Debt / Total Assets',
-    interpretation: '자산 대비 부채 의존도. 급격한 상승은 재무 안정성 악화 신호.',
-    format: 'percent'
-  },
-  // 현금흐름
-  operatingCashFlow: {
-    name: '영업현금흐름(CFO)',
-    definition: 'Cash from Operations (TTM)',
-    interpretation: '플러스가 지속되면 본업 현금창출력 양호. 마이너스 지속 시 현금 소진 위험.',
-    format: 'number'
-  },
-  freeCashFlow: {
-    name: '잉여현금흐름(FCF)',
-    definition: 'FCF = CFO - Capex (TTM)',
-    interpretation: '배당/자사주매입/부채상환 재원. 꾸준히 플러스면 주주환원 여력 양호.',
-    format: 'number'
-  },
-  fcfMargin: {
-    name: 'FCF 마진',
-    definition: 'FCF / Revenue (TTM)',
-    interpretation: '매출 대비 잉여현금 창출 비율. 높을수록 현금 전환력 우수.',
-    format: 'percent'
-  },
-  // 밸류에이션
-  per: {
-    name: 'PER (주가수익비율)',
-    definition: 'PER = Price / EPS (TTM)',
-    interpretation: '낮을수록 저평가 가능성. 단, 일시적 이익 급변/사이클에 주의.',
-    format: 'times'
-  },
-  pbr: {
-    name: 'PBR (주가순자산비율)',
-    definition: 'PBR = Price / BPS (TTM)',
-    interpretation: '1 미만이면 자산 대비 저평가 가능성. 단, 자산 질/수익성도 함께 확인.',
-    format: 'times'
-  },
-  earningsYield: {
-    name: '이익수익률(Earnings Yield)',
-    definition: 'Earnings Yield = EPS / Price',
-    interpretation: 'PER의 역수. 채권 수익률과 비교 시 주식 매력도 판단에 활용.',
-    format: 'percent'
-  },
-  dividendYield: {
-    name: '시가배당률(Dividend Yield)',
-    definition: 'Dividend Yield = DPS / Price',
-    interpretation: '배당 투자자에게 중요. 단, 배당 지속가능성(FCF/Payout) 함께 확인.',
-    format: 'percent'
-  },
-  fcfYield: {
-    name: 'FCF 수익률(FCF Yield)',
-    definition: 'FCF Yield = FCF / Market Cap',
-    interpretation: '시가총액 대비 잉여현금흐름. 높을수록 현금 기준 저평가 가능성.',
-    format: 'percent'
-  },
-  evEbitda: {
-    name: 'EV/EBITDA',
-    definition: 'EV / EBITDA (TTM)',
-    interpretation: '낮을수록 저평가 가능성. 자본구조/감가상각 차이 업종 비교에 유용.',
-    format: 'times'
-  },
-  eps: {
-    name: 'EPS (주당순이익)',
-    definition: 'EPS = Net Income (TTM) / Shares Outstanding',
-    interpretation: '주당 순이익. 꾸준히 증가하면 주주가치 성장 신호.',
-    format: 'currency'
-  },
-  bps: {
-    name: 'BPS (주당순자산)',
-    definition: 'BPS = Common Equity / Shares Outstanding',
-    interpretation: '주당 순자산 가치. 장기적으로 성장하면 자본 축적 양호.',
-    format: 'currency'
-  },
-  // 듀폰 분석
-  profitMarginDupont: {
-    name: '순이익률 (DuPont)',
-    definition: 'Net Income / Revenue (TTM)',
-    interpretation: 'ROE 분해 시 수익성 기여도. 마진 개선이 ROE 상승에 기여하는지 확인.',
-    format: 'percent'
-  },
-  assetTurnoverDupont: {
-    name: '자산회전율 (DuPont)',
-    definition: 'Revenue / Total Assets (TTM)',
-    interpretation: 'ROE 분해 시 효율성 기여도. 자산 효율 개선이 ROE에 기여하는지 확인.',
-    format: 'times'
-  },
-  equityMultiplier: {
-    name: '재무레버리지 (DuPont)',
-    definition: 'Total Assets / Common Equity',
-    interpretation: 'ROE 분해 시 레버리지 기여도. 부채 증가로 ROE가 높아졌다면 리스크 점검.',
-    format: 'times'
-  },
-  taxBurden: {
-    name: '세금부담률',
-    definition: 'Net Income / EBT',
-    interpretation: '세전이익 대비 순이익 비율. 세금 혜택/부담 변화 체크.',
-    format: 'percent'
-  },
-  interestBurden: {
-    name: '이자부담률',
-    definition: 'EBT / EBIT',
-    interpretation: '영업이익 대비 세전이익 비율. 이자비용 부담 정도 확인.',
-    format: 'percent'
-  },
-  // 고급 지표
-  croic: {
-    name: 'CROIC (현금ROIC)',
-    definition: 'FCF / Invested Capital',
-    interpretation: '투하자본 대비 잉여현금흐름. ROIC보다 현금 기준 효율성 파악에 유용.',
-    format: 'percent'
-  },
-  capexRatio: {
-    name: 'Capex 비율',
-    definition: 'Capex / Revenue (TTM)',
-    interpretation: '매출 대비 설비투자 비율. 높으면 성장투자 중, 낮으면 현금 보존.',
-    format: 'percent'
-  },
-  qualityOfEarnings: {
-    name: '이익의 질',
-    definition: 'CFO / Net Income (TTM)',
-    interpretation: '1 이상이면 이익이 현금으로 뒷받침됨. 1 미만이면 회계이익 vs 현금 괴리.',
-    format: 'times'
-  },
-  debtToEbitda: {
-    name: 'Debt/EBITDA',
-    definition: 'Total Debt / EBITDA (TTM)',
-    interpretation: '부채 상환 능력. 3배 이하면 양호, 5배 이상이면 부담 증가.',
-    format: 'times'
-  },
-  intangiblesRatio: {
-    name: '무형자산 비율',
-    definition: '(Goodwill + Intangibles) / Total Assets',
-    interpretation: '높으면 무형자산 의존도 큼. 손상차손 리스크 점검.',
-    format: 'percent'
-  },
-  cashRatio: {
-    name: '현금비율',
-    definition: 'Cash / Total Assets',
-    interpretation: '자산 대비 현금 보유 비율. 너무 낮으면 유동성 위험, 너무 높으면 비효율.',
-    format: 'percent'
-  },
-  roicWaccSpread: {
-    name: 'ROIC-WACC 스프레드',
-    definition: 'ROIC - WACC (추정)',
-    interpretation: '플러스면 가치 창출, 마이너스면 가치 파괴. 지속적 플러스가 핵심.',
-    format: 'percent'
-  }
+  revenueGrowth: { name: '매출 성장률(YoY)', definition: '전년 대비 매출 증가율 (TTM 기준)', interpretation: '지속적으로 플러스이면 기업 외형이 성장 중. 급격한 변동은 경기/일회성 요인 점검 필요.', format: 'percent' },
+  epsGrowth: { name: 'EPS 성장률(YoY)', definition: '전년 대비 주당순이익 증가율 (TTM 기준)', interpretation: '장기적으로 꾸준히 증가하면 이익 성장과 주주가치 개선 가능성. 감소가 반복되면 이익 구조 점검.', format: 'percent' },
+  ebitGrowth: { name: 'EBIT 성장률(YoY)', definition: '전년 대비 영업이익 증가율 (TTM 기준)', interpretation: '매출보다 빠르게 증가하면 레버리지 효과(마진 개선) 가능. 감소하면 비용 구조/경쟁 심화 체크.', format: 'percent' },
+  ebitdaGrowth: { name: 'EBITDA 성장률(YoY)', definition: '전년 대비 EBITDA 증가율 (TTM 기준)', interpretation: '현금창출력(감가상각 이전) 성장 확인. 큰 변동은 비용/일회성/회계 분류 변화 점검.', format: 'percent' },
+  grossMargin: { name: '매출총이익률(Gross Margin)', definition: '매출총이익 / 매출 (TTM)', interpretation: '원가 관리 능력을 보여줌. 하락 시 원자재/인건비 상승 또는 가격경쟁력 약화 가능성.', format: 'percent' },
+  operatingMargin: { name: '영업이익률(Operating Margin)', definition: '영업이익률 (본업 마진) = EBIT / Revenue (TTM)', interpretation: '높을수록 본업 수익성이 우수. 장기 하락은 가격경쟁/비용상승/수요 둔화 가능성.', format: 'percent' },
+  netProfitMargin: { name: '순이익률(Net Profit Margin)', definition: '순이익률 = Net Income / Revenue (TTM)', interpretation: '영업 외 손익/세금/금융비용까지 반영. 영업이익률 대비 급격한 괴리는 비영업 요인 점검.', format: 'percent' },
+  ebitdaMargin: { name: 'EBITDA 마진', definition: 'EBITDA 마진 = EBITDA / Revenue (TTM)', interpretation: '감가상각 영향을 제거한 수익성. 자본집약 업종 비교에 유용.', format: 'percent' },
+  roe: { name: '자기자본이익률(ROE)', definition: 'ROE = Net Income (TTM) / Common Equity', interpretation: '높고 안정적이면 자본 효율 우수. 레버리지로 ROE가 높아질 수 있어 부채비율과 함께 확인.', format: 'percent' },
+  roa: { name: '총자산이익률(ROA)', definition: 'ROA = Net Income (TTM) / Total Assets', interpretation: '자산 대비 이익창출력. 자산이 큰 업종은 상대적으로 낮을 수 있으니 업종 비교가 중요.', format: 'percent' },
+  roic: { name: '투하자본이익률(ROIC)', definition: 'ROIC = NOPAT (TTM) / Invested Capital (장기부채 기준 근사치)', interpretation: 'ROIC > WACC이면 가치 창출 가능성이 높음. ⚠️ 단기부채 미포함으로 실제보다 높게 나올 수 있음.', format: 'percent' },
+  totalAssetTurnover: { name: '총자산회전율', definition: '총자산회전율 = Revenue (TTM) / Total Assets', interpretation: '높을수록 자산 활용 효율이 좋음. 하락 추세면 자산이 늘었는데 매출이 따라오지 못할 수 있음.', format: 'times' },
+  ppeTurnover: { name: '유형자산회전율', definition: '유형자산회전율 = Revenue (TTM) / PP&E Net', interpretation: '높을수록 설비 효율 우수. 투자(증설) 직후에는 일시적으로 낮아질 수 있음.', format: 'times' },
+  receivablesTurnover: { name: '매출채권회전율', definition: '매출채권회전율 = Revenue (TTM) / Accounts Receivable', interpretation: '낮아지면 회수 지연/신용리스크 가능성. 급락 시 대손/경기 둔화 점검.', format: 'times' },
+  debtToEquity: { name: '부채비율', definition: '부채비율 = Total Liabilities / Total Equity', interpretation: '높을수록 재무레버리지 위험 증가. 업종 특성 고려 필요(금융/유틸리티 등).', format: 'times' },
+  interestCoverage: { name: '이자보상배율', definition: '이자보상배율 = EBIT (TTM) / Interest Expense (TTM)', interpretation: '높을수록 이자 지급 능력 양호. 1 미만이면 이자도 못 갚는 위험 구간.', format: 'times' },
+  leverageRatio: { name: '차입금비율', definition: '차입금비율 = Total Debt / Total Assets', interpretation: '자산 대비 부채 의존도. 급격한 상승은 재무 안정성 악화 신호.', format: 'percent' },
+  operatingCashFlow: { name: '영업현금흐름(CFO)', definition: 'Cash from Operations (TTM)', interpretation: '플러스가 지속되면 본업 현금창출력 양호. 마이너스 지속 시 현금 소진 위험.', format: 'number' },
+  freeCashFlow: { name: '잉여현금흐름(FCF)', definition: 'FCF = CFO - Capex (TTM)', interpretation: '배당/자사주매입/부채상환 재원. 꾸준히 플러스면 주주환원 여력 양호.', format: 'number' },
+  fcfMargin: { name: 'FCF 마진', definition: 'FCF / Revenue (TTM)', interpretation: '매출 대비 잉여현금 창출 비율. 높을수록 현금 전환력 우수.', format: 'percent' },
+  per: { name: 'PER (주가수익비율)', definition: 'PER = Price / EPS (TTM)', interpretation: '낮을수록 저평가 가능성. 단, 일시적 이익 급변/사이클에 주의.', format: 'times' },
+  pbr: { name: 'PBR (주가순자산비율)', definition: 'PBR = Price / BPS (TTM)', interpretation: '1 미만이면 자산 대비 저평가 가능성. 단, 자산 질/수익성도 함께 확인.', format: 'times' },
+  earningsYield: { name: '이익수익률(Earnings Yield)', definition: 'Earnings Yield = EPS / Price', interpretation: 'PER의 역수. 채권 수익률과 비교 시 주식 매력도 판단에 활용.', format: 'percent' },
+  dividendYield: { name: '시가배당률(Dividend Yield)', definition: 'Dividend Yield = DPS / Price', interpretation: '배당 투자자에게 중요. 단, 배당 지속가능성(FCF/Payout) 함께 확인.', format: 'percent' },
+  fcfYield: { name: 'FCF 수익률(FCF Yield)', definition: 'FCF Yield = FCF / Market Cap', interpretation: '시가총액 대비 잉여현금흐름. 높을수록 현금 기준 저평가 가능성.', format: 'percent' },
+  evEbitda: { name: 'EV/EBITDA', definition: 'EV / EBITDA (TTM)', interpretation: '낮을수록 저평가 가능성. 자본구조/감가상각 차이 업종 비교에 유용.', format: 'times' },
+  eps: { name: 'EPS (주당순이익)', definition: 'EPS = Net Income (TTM) / Shares Outstanding', interpretation: '주당 순이익. 꾸준히 증가하면 주주가치 성장 신호.', format: 'currency' },
+  bps: { name: 'BPS (주당순자산)', definition: 'BPS = Common Equity / Shares Outstanding', interpretation: '주당 순자산 가치. 장기적으로 성장하면 자본 축적 양호.', format: 'currency' },
+  profitMarginDupont: { name: '순이익률 (DuPont)', definition: 'Net Income / Revenue (TTM)', interpretation: 'ROE 분해 시 수익성 기여도. 마진 개선이 ROE 상승에 기여하는지 확인.', format: 'percent' },
+  assetTurnoverDupont: { name: '자산회전율 (DuPont)', definition: 'Revenue / Total Assets (TTM)', interpretation: 'ROE 분해 시 효율성 기여도. 자산 효율 개선이 ROE에 기여하는지 확인.', format: 'times' },
+  equityMultiplier: { name: '재무레버리지 (DuPont)', definition: 'Total Assets / Common Equity', interpretation: 'ROE 분해 시 레버리지 기여도. 부채 증가로 ROE가 높아졌다면 리스크 점검.', format: 'times' },
+  taxBurden: { name: '세금부담률', definition: 'Net Income / EBT', interpretation: '세전이익 대비 순이익 비율. 세금 혜택/부담 변화 체크.', format: 'percent' },
+  interestBurden: { name: '이자부담률', definition: 'EBT / EBIT', interpretation: '영업이익 대비 세전이익 비율. 이자비용 부담 정도 확인.', format: 'percent' },
+  croic: { name: 'CROIC (현금ROIC)', definition: 'FCF / Invested Capital', interpretation: '투하자본 대비 잉여현금흐름. ROIC보다 현금 기준 효율성 파악에 유용.', format: 'percent' },
+  capexRatio: { name: 'Capex 비율', definition: 'Capex / Revenue (TTM)', interpretation: '매출 대비 설비투자 비율. 높으면 성장투자 중, 낮으면 현금 보존.', format: 'percent' },
+  qualityOfEarnings: { name: '이익의 질', definition: 'CFO / Net Income (TTM)', interpretation: '1 이상이면 이익이 현금으로 뒷받침됨. 1 미만이면 회계이익 vs 현금 괴리.', format: 'times' },
+  debtToEbitda: { name: 'Debt/EBITDA', definition: 'Total Debt / EBITDA (TTM)', interpretation: '부채 상환 능력. 3배 이하면 양호, 5배 이상이면 부담 증가.', format: 'times' },
+  intangiblesRatio: { name: '무형자산 비율', definition: '(Goodwill + Intangibles) / Total Assets', interpretation: '높으면 무형자산 의존도 큼. 손상차손 리스크 점검.', format: 'percent' },
+  cashRatio: { name: '현금비율', definition: 'Cash / Total Assets', interpretation: '자산 대비 현금 보유 비율. 너무 낮으면 유동성 위험, 너무 높으면 비효율.', format: 'percent' },
+  roicWaccSpread: { name: 'ROIC-WACC 스프레드', definition: 'ROIC - WACC (추정)', interpretation: '플러스면 가치 창출, 마이너스면 가치 파괴. 지속적 플러스가 핵심.', format: 'percent' }
 };
 
 // ============================================
@@ -421,13 +230,13 @@ const transformToSheetFormat = (data) => {
   };
 
   const balanceSheetFields = {
-  'Total Assets': 'Total Assets', 'Total Liabilities': 'Total Liabilities',
-  'Total Equity': 'Total Equity', 'Common Equity': 'Common Equity',
-  'Cash And Equivalents': 'Cash And Equivalents', 'Long-term Debt': 'Long-term Debt',
-  'Short-term Borrowings': 'Short-term Borrowings',
-  'Property Plant And Equipment, Net': 'Property Plant And Equipment, Net',
-  'Goodwill': 'Goodwill', 'Other Intangibles': 'Other Intangibles',
-  'Accounts Receivable, Net': 'Accounts Receivable'
+    'Total Assets': 'Total Assets', 'Total Liabilities': 'Total Liabilities',
+    'Total Equity': 'Total Equity', 'Common Equity': 'Common Equity',
+    'Cash And Equivalents': 'Cash And Equivalents', 'Long-term Debt': 'Long-term Debt',
+    'Short-term Borrowings': 'Short-term Borrowings',
+    'Property Plant And Equipment, Net': 'Property Plant And Equipment, Net',
+    'Goodwill': 'Goodwill', 'Other Intangibles': 'Other Intangibles',
+    'Accounts Receivable, Net': 'Accounts Receivable'
   };
 
   const cashFlowFields = {
@@ -441,7 +250,7 @@ const transformToSheetFormat = (data) => {
     Object.entries(fieldMapping).forEach(([csvField, sheetField]) => {
       sheet[sheetField] = {};
       sortedData.forEach((row, idx) => {
-      const val = row[csvField];
+        const val = row[csvField];
         sheet[sheetField][quarters[idx]] = (val === undefined || val === '' || val === null) ? null : val;
       });
     });
@@ -526,7 +335,6 @@ const ScenarioProcessContent = () => {
           padding: '20px',
           border: '1px solid rgba(139,92,246,0.2)'
         }}>
-          {/* Step Header */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
             <span style={{
               padding: '6px 12px',
@@ -539,7 +347,6 @@ const ScenarioProcessContent = () => {
             <h4 style={{ color: '#e0e0e0', margin: 0, fontSize: '15px', fontWeight: '600' }}>{step.title}</h4>
           </div>
           
-          {/* Quote */}
           <div style={{
             padding: '12px 16px',
             background: 'rgba(139,92,246,0.1)',
@@ -550,13 +357,11 @@ const ScenarioProcessContent = () => {
             <p style={{ color: '#a78bfa', fontSize: '14px', fontStyle: 'italic', margin: 0 }}>{step.quote}</p>
           </div>
           
-          {/* Task */}
           <div style={{ marginBottom: '16px' }}>
             <div style={{ color: '#888', fontSize: '11px', marginBottom: '4px' }}>📋 핵심 과제</div>
             <p style={{ color: '#a0aec0', fontSize: '13px', margin: 0, lineHeight: '1.6' }}>{step.task}</p>
           </div>
           
-          {/* Step-specific content */}
           {step.keywords && (
             <div>
               <div style={{ color: '#888', fontSize: '11px', marginBottom: '8px' }}>🔍 추천 검색 키워드 (Trigger Keywords)</div>
@@ -710,7 +515,6 @@ const BannerCardsRow = () => {
         ))}
       </div>
 
-      {/* Cycle Modal */}
       <Modal isOpen={openModal === 'cycle'} onClose={() => setOpenModal(null)} title={BANNER_CONTENTS.cycle.title}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {BANNER_CONTENTS.cycle.content.map((text, idx) => (
@@ -723,7 +527,6 @@ const BannerCardsRow = () => {
         </div>
       </Modal>
 
-      {/* Discount Modal */}
       <Modal isOpen={openModal === 'discount'} onClose={() => setOpenModal(null)} title={BANNER_CONTENTS.discount.title}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {BANNER_CONTENTS.discount.content.map((text, idx) => (
@@ -736,7 +539,6 @@ const BannerCardsRow = () => {
         </div>
       </Modal>
 
-      {/* Evidence Modal */}
       <Modal isOpen={openModal === 'evidence'} onClose={() => setOpenModal(null)} title={BANNER_CONTENTS.evidence.title}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {BANNER_CONTENTS.evidence.content.map((text, idx) => (
@@ -763,7 +565,6 @@ const BannerCardsRow = () => {
         </div>
       </Modal>
 
-      {/* Scenario Process Modal */}
       <Modal isOpen={openModal === 'scenario'} onClose={() => setOpenModal(null)} title={BANNER_CONTENTS.scenario.title} width="800px">
         <ScenarioProcessContent />
       </Modal>
@@ -966,7 +767,6 @@ const FinancialMetricsContent = ({ calculatedData }) => {
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-      {/* 서브 탭 */}
       <div style={{ display: 'flex', gap: '6px', marginBottom: '24px', flexWrap: 'wrap', padding: '4px', background: 'rgba(0,0,0,0.2)', borderRadius: '10px' }}>
         {finTabs.map(tab => (
           <button key={tab.id} onClick={() => setActiveFinTab(tab.id)} style={{
@@ -977,10 +777,8 @@ const FinancialMetricsContent = ({ calculatedData }) => {
         ))}
       </div>
 
-      {/* 듀폰 분석 차트 (듀폰 탭일 때만) */}
       {activeFinTab === 'dupont' && <DuPontChart data={calculatedData} />}
 
-      {/* 메트릭 카드 그리드 */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '16px' }}>
         {metricsByTab[activeFinTab]?.map(metricKey => (
           <MetricCard key={metricKey} metricKey={metricKey} data={calculatedData} />
@@ -991,12 +789,167 @@ const FinancialMetricsContent = ({ calculatedData }) => {
 };
 
 // ============================================
-// 배당 투자 지표 탭 (수정: Google Sheets에서 자동 로드)
+// AI 인사이트 섹션 컴포넌트
 // ============================================
-const DividendContent = ({ calculatedData, dividendData, quarters }) => {
+const AIInsightSection = ({ selectedCompany, latestData, livePrice, companyMeta }) => {
+  const [insight, setInsight] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const generateInsight = async (force = false) => {
+    if (!selectedCompany || !latestData) return;
+    
+    setLoading(true);
+    setError(null);
+    
+    try {
+      const inputs = {
+        livePrice: livePrice?.price || latestData.price,
+        liveAsOf: livePrice?.asOf || 'N/A',
+        per: latestData.per,
+        pbr: latestData.pbr,
+        roe: latestData.roe,
+        roic: latestData.roic,
+        fcfYield: latestData.fcfYield,
+        evEbitda: latestData.evEbitda,
+        dividendYield: latestData.dividendYield,
+        sector: companyMeta?.Sector || '정보 없음',
+        industry: companyMeta?.Industry || '정보 없음'
+      };
+
+      const response = await fetch('/api/insights/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticker: selectedCompany,
+          period: latestData.period,
+          type: 'valuation_summary',
+          promptVersion: 'v1',
+          force,
+          inputs
+        })
+      });
+
+      const result = await response.json();
+      
+      if (!result.ok) {
+        throw new Error(result.error?.message || '인사이트 생성 실패');
+      }
+      
+      setInsight(result.data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 인사이트 stale 상태 확인
+  const insightStale = insight ? getStaleStatus(insight.AsOf) : null;
+
+  return (
+    <div style={{
+      background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)',
+      borderRadius: '16px', padding: '20px', marginTop: '24px',
+      border: '1px solid rgba(139, 92, 246, 0.3)'
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <h4 style={{ color: '#a78bfa', fontSize: '16px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          🤖 AI 인사이트 (Gemini)
+          {insightStale && insightStale.level !== 'fresh' && (
+            <span style={{
+              fontSize: '11px', padding: '3px 8px', borderRadius: '12px',
+              background: `${insightStale.color}20`, color: insightStale.color
+            }}>
+              ⚠️ {insightStale.text}
+            </span>
+          )}
+        </h4>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {insight ? (
+            <button onClick={() => generateInsight(true)} disabled={loading} style={{
+              padding: '8px 16px', borderRadius: '8px', border: 'none',
+              background: 'rgba(139, 92, 246, 0.2)', color: '#a78bfa',
+              cursor: loading ? 'not-allowed' : 'pointer', fontSize: '12px', fontWeight: '600'
+            }}>
+              {loading ? '⏳ 생성 중...' : '🔄 새로고침'}
+            </button>
+          ) : (
+            <button onClick={() => generateInsight(false)} disabled={loading || !selectedCompany} style={{
+              padding: '8px 16px', borderRadius: '8px', border: 'none',
+              background: loading || !selectedCompany ? 'rgba(139, 92, 246, 0.1)' : 'linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%)',
+              color: '#fff', cursor: loading || !selectedCompany ? 'not-allowed' : 'pointer',
+              fontSize: '12px', fontWeight: '600'
+            }}>
+              {loading ? '⏳ AI가 분석 중입니다...' : '✨ 인사이트 생성'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 로딩 상태 */}
+      {loading && (
+        <div style={{ textAlign: 'center', padding: '40px', color: '#a78bfa' }}>
+          <div style={{ fontSize: '32px', marginBottom: '12px', animation: 'pulse 1.5s infinite' }}>🤖</div>
+          <div>AI가 밸류에이션을 분석하고 있습니다...</div>
+        </div>
+      )}
+
+      {/* 에러 상태 */}
+      {error && !loading && (
+        <div style={{
+          padding: '16px', background: 'rgba(239, 68, 68, 0.1)',
+          borderRadius: '8px', borderLeft: '3px solid #EF4444'
+        }}>
+          <div style={{ color: '#EF4444', fontSize: '14px', marginBottom: '8px' }}>⚠️ 생성 실패</div>
+          <div style={{ color: '#a0aec0', fontSize: '13px' }}>{error}</div>
+          <button onClick={() => generateInsight(true)} style={{
+            marginTop: '12px', padding: '6px 12px', borderRadius: '6px',
+            background: 'rgba(239, 68, 68, 0.2)', border: 'none',
+            color: '#EF4444', cursor: 'pointer', fontSize: '12px'
+          }}>
+            🔄 다시 시도
+          </button>
+        </div>
+      )}
+
+      {/* 인사이트 결과 */}
+      {insight && !loading && (
+        <div>
+          <div style={{
+            padding: '16px', background: 'rgba(139, 92, 246, 0.1)',
+            borderRadius: '8px', marginBottom: '12px'
+          }}>
+            <p style={{ color: '#e0e0e0', fontSize: '14px', lineHeight: '1.7', margin: 0, whiteSpace: 'pre-wrap' }}>
+              {insight.OutputText}
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: '#666' }}>
+            <span>📅 생성일: {insight.AsOf}</span>
+            <span>🤖 모델: {insight.Model}</span>
+            <span>📊 기간: {insight.Period}</span>
+          </div>
+        </div>
+      )}
+
+      {/* 빈 상태 */}
+      {!insight && !loading && !error && (
+        <div style={{ textAlign: 'center', padding: '30px', color: '#666' }}>
+          <div style={{ fontSize: '32px', marginBottom: '12px' }}>💡</div>
+          <div style={{ fontSize: '14px' }}>아직 생성된 인사이트가 없습니다.</div>
+          <div style={{ fontSize: '12px', marginTop: '4px' }}>위 버튼을 클릭하여 AI 분석을 시작하세요.</div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================
+// 배당 투자 지표 탭 (수정: AI 인사이트 섹션 추가)
+// ============================================
+const DividendContent = ({ calculatedData, dividendData, quarters, livePrice, companyMeta, selectedCompany }) => {
   const [activeSection, setActiveSection] = useState('summary');
   
-  // 배당 데이터 계산 (dividendData에서 DPS 가져오기)
   const dividendDataMerged = calculatedData.map((d, idx) => {
     const period = d.period;
     const divData = dividendData.find(dd => convertPeriod(dd.Period) === period) || {};
@@ -1004,7 +957,6 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
     const closePrice = d.price || null;
     const dpsQuarterly = parseValue(divData.DPS);
     
-    // TTM DPS: 최근 4분기 합산
     const getDpsTTM = () => {
       let sum = 0;
       let count = 0;
@@ -1123,7 +1075,15 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
             </div>
           </div>
 
-          <div style={{ background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.1)' }}>
+          {/* AI 인사이트 섹션 */}
+          <AIInsightSection 
+            selectedCompany={selectedCompany}
+            latestData={latestData}
+            livePrice={livePrice}
+            companyMeta={companyMeta}
+          />
+
+          <div style={{ background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)', borderRadius: '16px', padding: '20px', border: '1px solid rgba(255,255,255,0.1)', marginTop: '24px' }}>
             <h4 style={{ color: '#e0e0e0', fontSize: '15px', marginBottom: '16px' }}>📋 최근 분기별 배당 지표</h4>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
@@ -1308,12 +1268,11 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                   const dpsQuarterly = parseValue(divData.DPS);
                   const rawGovtBondYield = parseValue(divData.GovtBondYield);
                   const govtBondYield = rawGovtBondYield !== null 
-                  ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
-                  : 0.045;
+                    ? (rawGovtBondYield > 1 ? rawGovtBondYield / 100 : rawGovtBondYield) 
+                    : 0.045;
                   
-                  // TTM DPS: 최근 4분기 합산
                   const getDpsTTMForDisplay = () => {
-                    const baseIdx = calculatedData.length - 1 - idx;  // reverse된 테이블이므로
+                    const baseIdx = calculatedData.length - 1 - idx;
                     let sum = 0;
                     let count = 0;
                     for (let j = 0; j < 4; j++) {
@@ -1369,7 +1328,7 @@ const DividendContent = ({ calculatedData, dividendData, quarters }) => {
                           background: hasData ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)',
                           color: hasData ? '#22C55E' : '#EF4444'
                         }}>
-                          {hasData ? '✓ 완료' : '○ 미입력'}
+                          {hasData ? '✔ 완료' : '○ 미입력'}
                         </span>
                       </td>
                     </tr>
@@ -1576,6 +1535,51 @@ const JournalContent = ({ selectedCompany }) => {
 };
 
 // ============================================
+// Live Price 배지 컴포넌트
+// ============================================
+const LivePriceBadge = ({ livePrice, quarterlyPrice }) => {
+  if (!livePrice) {
+    return (
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: '8px',
+        padding: '8px 14px', background: 'rgba(156, 163, 175, 0.1)',
+        borderRadius: '8px', border: '1px solid rgba(156, 163, 175, 0.3)'
+      }}>
+        <span style={{ color: '#9CA3AF', fontSize: '12px' }}>
+          ⚠️ Live price 없음 {quarterlyPrice ? `(분기 price $${quarterlyPrice.toFixed(2)} 사용)` : ''}
+        </span>
+      </div>
+    );
+  }
+
+  const stale = getStaleStatus(livePrice.asOf);
+  
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: '8px',
+      padding: '8px 14px', background: `${stale.color}10`,
+      borderRadius: '8px', border: `1px solid ${stale.color}40`
+    }}>
+      <span style={{ fontSize: '14px' }}>💵</span>
+      <span style={{ color: stale.color, fontSize: '13px', fontWeight: '600', fontFamily: 'monospace' }}>
+        Live: ${livePrice.price.toFixed(2)}
+      </span>
+      <span style={{ color: '#888', fontSize: '11px' }}>
+        ({livePrice.asOf})
+      </span>
+      {stale.level !== 'fresh' && (
+        <span style={{
+          fontSize: '10px', padding: '2px 6px', borderRadius: '8px',
+          background: `${stale.color}20`, color: stale.color
+        }}>
+          ⚠️ {stale.text}
+        </span>
+      )}
+    </div>
+  );
+};
+
+// ============================================
 // 메인 컴포넌트
 // ============================================
 export default function FinancialDashboard() {
@@ -1585,22 +1589,28 @@ export default function FinancialDashboard() {
   const [activeMainTab, setActiveMainTab] = useState('dividend');
   const [allData, setAllData] = useState([]);
   const [pricesData, setPricesData] = useState([]);
-  const [dividendsData, setDividendsData] = useState([]); // 새로 추가: 배당 데이터
+  const [pricesLiveData, setPricesLiveData] = useState([]); // 신규: Live Price
+  const [dividendsData, setDividendsData] = useState([]);
+  const [companyMetaData, setCompanyMetaData] = useState([]); // 신규: Company Meta
   const [companies, setCompanies] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [prices, setPrices] = useState({});
+  const [livePrice, setLivePrice] = useState(null); // 신규: 선택 기업의 Live Price
+  const [companyMeta, setCompanyMeta] = useState(null); // 신규: 선택 기업의 Meta
 
-  // 데이터 로드 (dividends 탭 추가)
+  // 데이터 로드 (prices_live, company_meta 추가)
   useEffect(() => {
     setIsLoading(true);
     
     Promise.all([
       fetch(API_URL).then(res => res.json()),
       fetch(`${API_URL}?sheet=prices`).then(res => res.json()).catch(() => []),
-      fetch(`${API_URL}?sheet=dividends`).then(res => res.json()).catch(() => [])
+      fetch(`${API_URL}?sheet=dividends`).then(res => res.json()).catch(() => []),
+      fetch(`${API_URL}?sheet=prices_live`).then(res => res.json()).catch(() => []),
+      fetch(`${API_URL}?sheet=company_meta`).then(res => res.json()).catch(() => [])
     ])
-      .then(([financialData, pricesResult, dividendsResult]) => {
+      .then(([financialData, pricesResult, dividendsResult, pricesLiveResult, companyMetaResult]) => {
         setAllData(financialData);
         const companyMap = new Map();
         financialData.forEach(row => {
@@ -1609,12 +1619,14 @@ export default function FinancialDashboard() {
         setCompanies(Array.from(companyMap.entries()).map(([ticker, name]) => ({ ticker, name, label: `${ticker} - ${name}` })));
         setPricesData(Array.isArray(pricesResult) ? pricesResult : []);
         setDividendsData(Array.isArray(dividendsResult) ? dividendsResult : []);
+        setPricesLiveData(Array.isArray(pricesLiveResult) ? pricesLiveResult : []);
+        setCompanyMetaData(Array.isArray(companyMetaResult) ? companyMetaResult : []);
         setIsLoading(false);
       })
       .catch(() => setIsLoading(false));
   }, []);
 
-  // 기업 선택 시 주가 자동 로드
+  // 기업 선택 시 주가/메타 자동 로드
   const handleCompanySelect = useCallback((ticker) => {
     setSelectedCompany(ticker);
     if (!ticker) { 
@@ -1622,6 +1634,8 @@ export default function FinancialDashboard() {
       setCalculatedData([]); 
       setQuarters([]); 
       setPrices({});
+      setLivePrice(null);
+      setCompanyMeta(null);
       return; 
     }
     
@@ -1631,6 +1645,7 @@ export default function FinancialDashboard() {
     setRawData(sheets);
     setQuarters(sheets._quarters || []);
     
+    // 분기별 가격
     const companyPrices = pricesData.filter(p => p.Ticker === ticker);
     const priceMap = {};
     companyPrices.forEach(p => {
@@ -1642,12 +1657,28 @@ export default function FinancialDashboard() {
     });
     setPrices(priceMap);
     
-  }, [allData, pricesData]);
+    // Live Price
+    const companyLivePrice = pricesLiveData.find(p => p.Ticker === ticker);
+    if (companyLivePrice && companyLivePrice.Price) {
+      setLivePrice({
+        price: parseFloat(companyLivePrice.Price),
+        asOf: companyLivePrice.AsOf || new Date().toISOString().split('T')[0],
+        currency: companyLivePrice.Currency || 'USD'
+      });
+    } else {
+      setLivePrice(null);
+    }
+    
+    // Company Meta
+    const meta = companyMetaData.find(m => m.Ticker === ticker);
+    setCompanyMeta(meta || null);
+    
+  }, [allData, pricesData, pricesLiveData, companyMetaData]);
 
   // 선택된 기업의 배당 데이터 필터링
   const companyDividendData = dividendsData.filter(d => d.Ticker === selectedCompany);
 
-  // TTM 계산 (확장된 버전 - 성장률, 듀폰 등 포함)
+  // TTM 계산 (확장된 버전 - Live Price 적용)
   useEffect(() => {
     if (!rawData || !rawData._quarters || rawData._quarters.length < 4) return;
     
@@ -1660,8 +1691,8 @@ export default function FinancialDashboard() {
     for (let i = 3; i < allQuarters.length; i++) {
       const currentQ = allQuarters[i];
       const ttmQ = [allQuarters[i-3], allQuarters[i-2], allQuarters[i-1], allQuarters[i]];
+      const isLatestPeriod = (i === allQuarters.length - 1);
       
-      // 전년 동기 TTM (성장률 계산용)
       const prevYearIdx = i - 4;
       const hasPrevYear = prevYearIdx >= 3;
       const prevTtmQ = hasPrevYear ? [allQuarters[prevYearIdx-3], allQuarters[prevYearIdx-2], allQuarters[prevYearIdx-1], allQuarters[prevYearIdx]] : null;
@@ -1700,7 +1731,6 @@ export default function FinancialDashboard() {
       const capex = Math.abs(sumTTM(cashflow, 'Capital Expenditures') || 0);
       const da = sumTTM(cashflow, 'Depreciation & Amortization (CF)');
 
-      // 전년 대비 성장률 계산 (일부는 eps 선언 후 계산)
       const prevRevenue = sumPrevTTM(incomeStmt, 'Revenue');
       const prevEbit = sumPrevTTM(incomeStmt, 'Operating Income');
       const prevNetIncome = sumPrevTTM(incomeStmt, 'Net Income to Stockholders');
@@ -1712,7 +1742,10 @@ export default function FinancialDashboard() {
       const ebitda = ebit + da;
       const ebitdaGrowth = prevEbitda && prevEbitda !== 0 ? (ebitda - prevEbitda) / Math.abs(prevEbitda) : null;
 
-      const price = prices[currentQ] ? parseFloat(prices[currentQ]) : null;
+      // 가격 결정: 최신 period + live price 있음 → live 사용, 그 외 → 분기 price
+      const quarterlyPrice = prices[currentQ] ? parseFloat(prices[currentQ]) : null;
+      const price = (isLatestPeriod && livePrice) ? livePrice.price : quarterlyPrice;
+      
       const eps = shares ? netIncome / shares : null;
       const prevEps = hasPrevYear && prevNetIncome !== null && prevShares ? prevNetIncome / prevShares : null;
       const epsGrowth = eps !== null && prevEps && prevEps !== 0 ? (eps - prevEps) / Math.abs(prevEps) : null;
@@ -1723,7 +1756,6 @@ export default function FinancialDashboard() {
         ? marketCap + totalDebt - cash 
         : null;
       
-      // 투하자본 및 ROIC
       const investedCapital = (totalDebt !== null && commonEquity !== null && cash !== null) 
         ? totalDebt + commonEquity - cash 
         : null;
@@ -1731,14 +1763,12 @@ export default function FinancialDashboard() {
       const nopat = ebit * (1 - taxRate);
       const roic = investedCapital > 0 ? nopat / investedCapital : null;
 
-      // 듀폰 분석 지표
       const profitMarginDupont = revenue > 0 ? netIncome / revenue : null;
       const assetTurnoverDupont = totalAssets && totalAssets > 0 ? revenue / totalAssets : null;
       const equityMultiplier = commonEquity && commonEquity > 0 && totalAssets ? totalAssets / commonEquity : null;
       const taxBurden = ebt > 0 ? netIncome / ebt : null;
       const interestBurden = ebit > 0 ? ebt / ebit : null;
 
-      // 고급 지표
       const croic = investedCapital > 0 ? fcf / investedCapital : null;
       const capexRatio = revenue > 0 ? capex / revenue : null;
       const qualityOfEarnings = netIncome > 0 ? cfo / netIncome : null;
@@ -1746,7 +1776,6 @@ export default function FinancialDashboard() {
       const intangiblesRatio = totalAssets > 0 ? (goodwill + intangibles) / totalAssets : null;
       const cashRatio = totalAssets > 0 && cash !== null ? cash / totalAssets : null;
       
-      // WACC 근사 계산 (간단 버전)
       const E = commonEquity;
       const D = totalDebt;
       const V = (E !== null && D !== null) ? E + D : null;
@@ -1755,20 +1784,18 @@ export default function FinancialDashboard() {
       const calculatedWacc = V !== null && V > 0 ? (E / V) * costOfEquity + (D / V) * costOfDebt * (1 - taxRate) : costOfEquity;
       const roicWaccSpread = roic !== null ? roic - calculatedWacc : null;
 
-      // 밸류에이션 지표
       const earningsYield = price && eps > 0 ? eps / price : null;
       const fcfYield = marketCap && fcf ? fcf / marketCap : null;
       const evFcf = ev && fcf > 0 ? ev / fcf : null;
 
       result.push({
         period: currentQ,
-        // 원본 TTM 데이터
+        isLatestPeriod,
+        usedLivePrice: isLatestPeriod && livePrice ? true : false,
         revenue, grossProfit, ebit, netIncome, ebitda, cfo, fcf, da,
         totalAssets, commonEquity, totalLiabilities, totalDebt, cash,
         shares, price, marketCap, ev, eps, bps,
-        // 성장률
         revenueGrowth, epsGrowth, ebitGrowth, ebitdaGrowth,
-        // 수익성
         grossMargin: revenue > 0 ? grossProfit / revenue : null,
         operatingMargin: revenue > 0 ? ebit / revenue : null,
         netProfitMargin: revenue > 0 ? netIncome / revenue : null,
@@ -1776,33 +1803,27 @@ export default function FinancialDashboard() {
         roe: commonEquity && commonEquity > 0 ? netIncome / commonEquity : null,
         roa: totalAssets && totalAssets > 0 ? netIncome / totalAssets : null,
         roic,
-        // 효율성
         totalAssetTurnover: totalAssets && totalAssets > 0 ? revenue / totalAssets : null,
         ppeTurnover: ppe > 0 ? revenue / ppe : null,
         receivablesTurnover: accountsReceivable > 0 ? revenue / accountsReceivable : null,
-        // 안정성
         debtToEquity: totalEquity && totalEquity > 0 && totalLiabilities !== null ? totalLiabilities / totalEquity : null,
         interestCoverage: interestExpense && interestExpense > 0 ? ebit / interestExpense : null,
         leverageRatio: totalAssets && totalAssets > 0 && totalDebt !== null ? totalDebt / totalAssets : null,
-        // 현금흐름
         operatingCashFlow: cfo,
         freeCashFlow: fcf,
         fcfMargin: revenue > 0 ? fcf / revenue : null,
-        // 밸류에이션
         per: price && eps > 0 ? price / eps : null,
         pbr: price && bps > 0 ? price / bps : null,
         evEbitda: ev && ebitda > 0 ? ev / ebitda : null,
         earningsYield,
-        dividendYield: null, // 배당 데이터 별도 입력 필요
+        dividendYield: null,
         fcfYield,
         evFcf,
-        // 듀폰
         profitMarginDupont,
         assetTurnoverDupont,
         equityMultiplier,
         taxBurden,
         interestBurden,
-        // 고급 지표
         croic,
         capexRatio,
         qualityOfEarnings,
@@ -1811,14 +1832,13 @@ export default function FinancialDashboard() {
         cashRatio,
         roicWaccSpread,
         calculatedWacc,
-        // TTM 참조용
         netIncomeTTM: netIncome,
         cfoTTM: cfo,
         fcfTTM: fcf
       });
     }
     setCalculatedData(result);
-  }, [rawData, prices]);
+  }, [rawData, prices, livePrice]);
 
 
   const mainTabs = [
@@ -1831,6 +1851,7 @@ export default function FinancialDashboard() {
 
   const loadedPriceCount = Object.keys(prices).length;
   const loadedDividendCount = companyDividendData.length;
+  const latestQuarterlyPrice = calculatedData.length > 0 ? calculatedData[calculatedData.length - 1]?.price : null;
 
   return (
     <div style={{
@@ -1861,6 +1882,15 @@ export default function FinancialDashboard() {
             <option value="">-- 기업 선택 --</option>
             {companies.map(c => <option key={c.ticker} value={c.ticker}>{c.label}</option>)}
           </select>
+          
+          {/* Live Price 배지 */}
+          {selectedCompany && (
+            <LivePriceBadge 
+              livePrice={livePrice} 
+              quarterlyPrice={!livePrice && latestQuarterlyPrice ? latestQuarterlyPrice : null}
+            />
+          )}
+          
           {selectedCompany && (
             <div style={{ display: 'flex', gap: '8px' }}>
               {loadedPriceCount > 0 && (
@@ -1898,7 +1928,7 @@ export default function FinancialDashboard() {
         ))}
       </nav>
 
-     {/* 콘텐츠 */}
+      {/* 콘텐츠 */}
       <main style={{ padding: '24px', minHeight: 'calc(100vh - 200px)' }}>
         {isLoading ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px', color: '#888' }}>
@@ -1912,6 +1942,9 @@ export default function FinancialDashboard() {
                 calculatedData={calculatedData}
                 dividendData={companyDividendData}
                 quarters={quarters}
+                livePrice={livePrice}
+                companyMeta={companyMeta}
+                selectedCompany={selectedCompany}
               />
             )}
 
