@@ -2226,6 +2226,8 @@ export default function FinancialDashboard() {
   const [allData, setAllData] = useState([]);
   const [pricesData, setPricesData] = useState([]);
   const [dividendsData, setDividendsData] = useState([]);
+  const [pricesLiveData, setPricesLiveData] = useState([]);
+  const [companyMetaData, setCompanyMetaData] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -2287,9 +2289,9 @@ export default function FinancialDashboard() {
         setDividendsData(Array.isArray(dividendsResult) ? dividendsResult : []);
         
         // company_meta 저장
-        window._companyMetaData = Array.isArray(metaResult) ? metaResult : [];
+        setCompanyMetaData(Array.isArray(metaResult) ? metaResult : []);
         // prices_live 저장
-        window._pricesLiveData = Array.isArray(pricesLiveResult) ? pricesLiveResult : [];
+        setPricesLiveData(Array.isArray(pricesLiveResult) ? pricesLiveResult : []);
         
         setIsLoading(false);
       })
@@ -2330,12 +2332,10 @@ export default function FinancialDashboard() {
     setPrices(priceMap);
     
     // 메타정보 로드
-    const metaData = window._companyMetaData || [];
-    const meta = metaData.find(m => m.Ticker === ticker);
+    const meta = companyMetaData.find(m => m.Ticker === ticker);
     setCompanyMeta(meta || null);
     
     // 실시간 주가 로드
-    const pricesLiveData = window._pricesLiveData || [];
     const liveData = pricesLiveData.find(p => p.Ticker === ticker);
     if (liveData) {
       setPriceLive({
@@ -2356,8 +2356,8 @@ export default function FinancialDashboard() {
       fetchImportantMetrics(ticker, null, null, null, null);
     }
     
-  }, [allData, pricesData]);
-
+  }, [allData, pricesData, pricesLiveData, companyMetaData]);
+  
   // 선택된 기업의 배당 데이터 필터링
   const companyDividendData = dividendsData.filter(d => d.Ticker === selectedCompany);
 
