@@ -6,13 +6,15 @@ export default async function handler(req, res) {
   
   const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxooH16_9TZHMKXY5BTACc6dowYXQtP1NtKj3PrRcsJOS8UN057NgIXeCEnEV0-CraY7Q/exec';
   
-  // 쿼리 파라미터에서 sheet 이름 가져오기
-  const { sheet } = req.query;
+  // sheet 파라미터 가져오기 (배열일 경우 첫 번째 값 사용)
+  let sheet = req.query.sheet;
+  if (Array.isArray(sheet)) {
+    sheet = sheet[0];
+  }
   
   try {
-    // sheet 파라미터가 있으면 URL에 추가
     const url = sheet 
-      ? `${GOOGLE_APPS_SCRIPT_URL}?sheet=${encodeURIComponent(sheet)}`
+      ? `${GOOGLE_APPS_SCRIPT_URL}?sheet=${encodeURIComponent(String(sheet))}`
       : GOOGLE_APPS_SCRIPT_URL;
     
     const response = await fetch(url);
