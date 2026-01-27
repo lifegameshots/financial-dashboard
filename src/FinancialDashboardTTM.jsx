@@ -917,12 +917,37 @@ const AIInsightSection = ({ selectedCompany, latestData, livePrice, companyMeta 
       {insight && !loading && (
         <div>
           <div style={{
-            padding: '16px', background: 'rgba(139, 92, 246, 0.1)',
-            borderRadius: '8px', marginBottom: '12px'
+            padding: '20px', background: 'rgba(139, 92, 246, 0.1)',
+            borderRadius: '12px', marginBottom: '12px'
           }}>
-            <p style={{ color: '#e0e0e0', fontSize: '14px', lineHeight: '1.7', margin: 0, whiteSpace: 'pre-wrap' }}>
-              {insight.OutputText}
-            </p>
+            {/* 마크다운 렌더링 */}
+            {insight.OutputText.split('\n').map((line, idx) => {
+              // 제목 (##)
+              if (line.startsWith('## ')) {
+                return <h3 key={idx} style={{ color: '#e0e0e0', fontSize: '16px', fontWeight: '700', margin: '0 0 16px 0', paddingBottom: '8px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>{line.replace('## ', '')}</h3>;
+              }
+              // 소제목 (숫자. **텍스트**)
+              if (line.match(/^\d+\.\s+\*\*/)) {
+                const text = line.replace(/\*\*/g, '');
+                return <h4 key={idx} style={{ color: '#22C55E', fontSize: '14px', fontWeight: '600', margin: '20px 0 8px 0' }}>{text}</h4>;
+              }
+              // 빈 줄
+              if (line.trim() === '') {
+                return <div key={idx} style={{ height: '4px' }} />;
+              }
+              // 일반 텍스트 (볼드 처리)
+              const parts = line.split(/(\*\*[^*]+\*\*)/g);
+              return (
+                <p key={idx} style={{ color: '#a0aec0', fontSize: '14px', lineHeight: '1.8', margin: '0 0 6px 0' }}>
+                  {parts.map((part, i) => {
+                    if (part.startsWith('**') && part.endsWith('**')) {
+                      return <strong key={i} style={{ color: '#e0e0e0' }}>{part.slice(2, -2)}</strong>;
+                    }
+                    return part;
+                  })}
+                </p>
+              );
+            })}
           </div>
           <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: '#666' }}>
             <span>📅 생성일: {insight.AsOf}</span>
