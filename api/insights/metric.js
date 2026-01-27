@@ -1,5 +1,5 @@
 // ============================================
-// 개별 지표 AI 해석 API
+// 개별 지표 AI 해석 API (v2 - 확장)
 // ============================================
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
@@ -43,22 +43,61 @@ async function callGemini(prompt) {
   }
 }
 
-// 지표별 프롬프트 생성
-function buildMetricPrompt(inputs) {
-  const { ticker, metricKey, metricName, value, format, definition, interpretation, signal, sector, industry } = inputs;
+// 값 포맷팅 함수
+function formatMetricValue(value, format) {
+  if (value === null || value === undefined || isNaN(value)) return 'N/A';
+  
+  switch (format) {
+    case 'percent':
+      return `${(value * 100).toFixed(2)}%`;
+    case 'times':
+      return `${value.toFixed(2)}x`;
+    case 'currency':
+      return `$${value.toFixed(2)}`;
+    case 'years':
+      return `${value}년`;
+    case 'number':
+      if (Math.abs(value) >= 1000000000) {
+        return `${(value / 1000000000).toFixed(2)}B`;
+      } else if (Math.abs(value) >= 1000000) {
+        return `${(value / 1000000).toFixed(2)}M`;
+      }
+      return value.toFixed(2);
+    default:
+      return value.toFixed(2);
+  }
+}
 
-  // 값 포맷팅
-  let formattedValue;
-  if (format === 'percent') {
-    formattedValue = `${(value * 100).toFixed(2)}%`;
-  } else if (format === 'times') {
-    formattedValue = `${value.toFixed(2)}x`;
-  } else if (format === 'currency') {
-    formattedValue = `$${value.toFixed(2)}`;
-  } else if (format === 'years') {
-    formattedValue = `${value}년`;
-  } else {
-    formattedValue = value.toFixed(2);
+// 시가총액 포맷
+function formatMarketCap(marketCap, currency) {
+  if (!marketCap) return '미제공';
+  
+  if (marketCap >= 1000000000000) {
+    return `${(marketCap / 1000000000000).toFixed(2)}T ${currency || 'USD'}`;
+  } else if (marketCap >= 1000000000) {
+    return `${(marketCap / 1000000000).toFixed(2)}B ${currency || 'USD'}`;
+  } else if (marketCap >= 1000000) {
+    return `${(marketCap / 1000000).toFixed(2)}M ${currency || 'USD'}`;
+  }
+  return `${marketCap.toFixed(0)} ${currency || 'USD'}`;
+}
+
+// 지표별 프롬프트 생성 (v2 - 확장)
+function buildMetricPrompt(inputs) {
+  const { 
+    ticker, metricKey, metricName, value, format, definition, interpretation, signal, 
+    sector, industry, companyDescription, currentPrice, priceChange, priceChangePercent, 
+    marketCap, currency, isImportantMetric 
+  } = inputs;
+
+  const formattedValue = formatMetricValue(value, format);
+  const marketCapText = formatMarketCap(marketCap, currency);
+
+  // 주가 변동 텍스트
+  let priceChangeText = '';
+  if (currentPrice && priceChange !== undefined && priceChange !== null) {
+    const sign = priceChange >= 0 ? '+' : '';
+    priceChangeText = `${sign}${priceChange.toFixed(2)} (${sign}${(priceChangePercent || 0).toFixed(2)}%)`;
   }
 
   return `당신은 가치투자 전문 애널리스트입니다. 아래 기업의 특정 지표를 분석해주세요.
@@ -67,11 +106,15 @@ function buildMetricPrompt(inputs) {
 - 티커: ${ticker}
 - 섹터: ${sector || '미지정'}
 - 산업: ${industry || '미지정'}
+- 기업 설명: ${companyDescription || '미제공'}
+- 현재 주가: ${currentPrice ? `$${currentPrice.toFixed(2)} ${currency || 'USD'}` : '미제공'} ${priceChangeText ? `(${priceChangeText})` : ''}
+- 시가총액: ${marketCapText}
 
 ## 분석 대상 지표
 - 지표명: ${metricName}
 - 현재 값: ${formattedValue}
 - 신호 상태: ${signal} (양호/주의/위험/N/A)
+${isImportantMetric ? '- ⭐ **이 지표는 해당 섹터/산업에서 특히 중요한 지표입니다**' : ''}
 
 ## 지표 정의
 ${definition}
@@ -83,7 +126,7 @@ ${interpretation}
 위 정보를 바탕으로 **${ticker}**의 **${metricName}** 지표를 분석해주세요.
 
 1. **현재 값 해석** (2-3문장): 현재 값이 의미하는 바를 구체적으로 설명
-2. **섹터/산업 맥락** (1-2문장): 해당 섹터/산업에서 이 값이 갖는 의미
+2. **섹터/산업 맥락** (1-2문장): 해당 섹터/산업에서 이 값이 갖는 의미${isImportantMetric ? ' (이 지표가 특히 중요한 이유 포함)' : ''}
 3. **체크포인트** (1-2문장): 투자자가 추가로 확인해야 할 사항
 
 ## 제약사항
@@ -114,7 +157,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { ticker, metricKey, metricName, value, format, definition, interpretation, signal, sector, industry } = req.body;
+    const { 
+      ticker, metricKey, metricName, value, format, definition, interpretation, signal, 
+      sector, industry, companyDescription, currentPrice, priceChange, priceChangePercent, 
+      marketCap, currency, isImportantMetric 
+    } = req.body;
 
     // 필수 입력 검증
     if (!ticker || !metricKey || !metricName || value === undefined || value === null) {
@@ -132,7 +179,14 @@ export default async function handler(req, res) {
       interpretation: interpretation || '해석 가이드 없음',
       signal: signal || 'N/A',
       sector,
-      industry
+      industry,
+      companyDescription,
+      currentPrice,
+      priceChange,
+      priceChangePercent,
+      marketCap,
+      currency,
+      isImportantMetric: isImportantMetric || false
     });
 
     // Gemini 호출
